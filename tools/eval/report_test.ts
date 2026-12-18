@@ -4,8 +4,8 @@ import { costUsd, formatReport, parseArgs, parseCandidates, percentile } from ".
 
 Deno.test("parseCandidates: model with optional thinking level", () => {
   assertEquals(parseCandidates("gemini-helium:minimal, gemini-4-neon"), [
-    { model: "gemini-helium", thinkingLevel: "minimal", label: "gemini-helium:minimal" },
-    { model: "gemini-4-neon", thinkingLevel: undefined, label: "gemini-4-neon" },
+    { model: "gemini-helium", level: "minimal", label: "gemini-helium:minimal" },
+    { model: "gemini-4-neon", level: undefined, label: "gemini-4-neon" },
   ]);
   assertThrows(() => parseCandidates("gemini-helium:turbo"), Error, "turbo");
 });
@@ -27,7 +27,7 @@ Deno.test("parseArgs: defaults and flags", () => {
     "receipt",
     "--include-unverified",
   ]);
-  assertEquals(o.candidates[0].thinkingLevel, "low");
+  assertEquals(o.candidates[0].level, "low");
   assertEquals(o.hint, "typed");
   assertEquals(o.limit, 5);
   assertEquals(o.only, "receipt");
@@ -74,7 +74,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
     [{
       candidate: {
         model: "gemini-helium",
-        thinkingLevel: "minimal",
+        level: "minimal",
         label: "gemini-helium:minimal",
       },
       overall,

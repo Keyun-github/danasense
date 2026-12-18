@@ -5,11 +5,11 @@
 // The API key is read from the environment only and never printed.
 
 import { encodeBase64 } from "@std/encoding/base64";
+import { extractWithGemini } from "../../supabase/functions/extract-document/gemini.ts";
 import {
-  extractDocument,
-  GeminiError,
+  ExtractError,
   type TokenUsage,
-} from "../../supabase/functions/extract-document/gemini.ts";
+} from "../../supabase/functions/extract-document/provider.ts";
 import { normalizeDraft } from "../../supabase/functions/extract-document/normalize.ts";
 import { PROMPT_VERSION } from "../../supabase/functions/extract-document/prompt.ts";
 import type { DocTypeHint, Draft } from "../../supabase/functions/extract-document/schema.ts";
@@ -142,10 +142,10 @@ async function runCandidate(
     let usage: TokenUsage | null = null;
     let error: string | null = null;
     try {
-      const res = await extractDocument({
+      const res = await extractWithGemini({
         apiKey,
         model: candidate.model,
-        thinkingLevel: candidate.thinkingLevel,
+        level: candidate.level,
         imageBase64,
         mimeType: entry.mimeType,
         docTypeHint: hint,
@@ -155,7 +155,7 @@ async function runCandidate(
       draft = normalizeDraft(res.raw);
       usage = res.usage;
     } catch (e) {
-      error = e instanceof GeminiError ? e.message : `Unexpected: ${(e as Error).message}`;
+      error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
     }
     const latencyMs = error ? null : performance.now() - started;
     const warnings = draft ? validateDraft(draft, { now: new Date() }) : [];

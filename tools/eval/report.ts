@@ -1,7 +1,6 @@
 // Argument parsing, cost estimation and the Markdown report. Pure functions.
 
-import type { ThinkingLevel } from "../../supabase/functions/extract-document/gemini.ts";
-import type { TokenUsage } from "../../supabase/functions/extract-document/gemini.ts";
+import type { TokenUsage } from "../../supabase/functions/extract-document/provider.ts";
 import { meetsTargets, type Summary, TARGETS } from "./metrics.ts";
 
 /**
@@ -22,7 +21,7 @@ const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh"];
 
 export interface Candidate {
   model: string;
-  thinkingLevel?: ThinkingLevel;
+  level?: string;
   label: string;
 }
 
@@ -57,7 +56,7 @@ export function parseCandidates(spec: string): Candidate[] {
     if (level !== undefined && !THINKING_LEVELS.includes(level)) {
       throw new Error(`thinking_level tidak dikenal: ${level}`);
     }
-    return { model, thinkingLevel: level as ThinkingLevel | undefined, label: s };
+    return { model, level, label: s };
   });
 }
 
