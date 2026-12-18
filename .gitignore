@@ -12,3 +12,7 @@ tools/eval/dataset/
 .DS_Store
 .idea/
 .vscode/
+
+# Built app packages
+*.apk
+*.aab
