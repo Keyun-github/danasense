@@ -1,0 +1,452 @@
+# PLAN.md — Aplikasi Pencatatan Keuangan Pribadi (Scan Struk, Bukti Transfer BCA, QRIS)
+
+> Dokumen ini adalah spesifikasi untuk Claude Code. Baca seluruhnya sebelum menulis kode.
+> Kerjakan **per fase secara berurutan** (lihat "Roadmap"). Jangan lompat fase.
+> Untuk setiap item di bagian **"Keputusan terbuka"**, **TANYAKAN ke user dulu** sebelum mengimplementasikan bagian yang terkait. Jangan mengambil keputusan sendiri.
+
+---
+
+## 1. Ringkasan
+
+Aplikasi mobile pribadi (hanya untuk 1 pengguna: pemilik) untuk mencatat keuangan:
+
+1. Foto **struk belanja** (makanan/minuman, minimarket, restoran) → dibaca AI → daftar item.
+2. Foto/screenshot **bukti transfer BCA** (m-BCA, myBCA, KlikBCA) → dibaca AI.
+3. Screenshot **bukti bayar QRIS** → dibaca AI.
+4. User **memilih kategori untuk setiap item** (satu struk bisa dipecah ke beberapa kategori), lalu menyimpan.
+5. User **wajib membuat minimal 1 kategori pengeluaran** sebelum fitur scan bisa dipakai.
+
+Prinsip utama: **AI hanya mengisi draf.** Tidak ada transaksi tersimpan sebelum user memeriksa angka dan memilih kategori.
+
+## 2. Keputusan yang sudah final
+
+| Aspek | Keputusan |
+| --- | --- |
+| Pengguna | Pribadi, 1 orang |
+| Platform | Flutter. Rilis **Android dulu**; iOS menyusul (belum ada akun Apple Developer). Kode harus tetap kompatibel iOS. |
+| Pembaca dokumen | Cloud AI **Gemini** (model kelas Flash), dipanggil **hanya** dari Supabase Edge Function |
+| Backend | **Supabase**: Auth, Postgres + RLS, Edge Functions |
+| Penyimpanan | Cloud dengan login akun, sinkron antar perangkat |
+| Detail struk | **Per item**; satu struk bisa dipecah ke beberapa kategori (split) |
+| Sumber bukti v1 | Bukti transfer **BCA** (m-BCA, myBCA, KlikBCA) + bukti bayar **QRIS** |
+| Fitur v1 | Pemasukan, **multi dompet**, **budget per kategori**, **laporan grafik** |
+| Kategori | Template ditawarkan saat setup (user tetap memilih sendiri), mendukung **sub-kategori** (maks. 2 level). **Tidak ada** saran kategori otomatis. |
+| Transfer ke rekening/e-wallet milik sendiri | Dicatat sebagai **pindah dana** (bukan pengeluaran) |
+| Foto asli | **Tidak disimpan**. Gambar dibuang setelah dibaca; hanya hasil JSON yang disimpan. |
+
+## 3. Keputusan terbuka — WAJIB TANYA USER
+
+Jangan implementasikan bagian terkait sebelum user menjawab. Kolom "Saran" hanya rekomendasi.
+
+| No | Pertanyaan | Pilihan | Saran | Mempengaruhi |
+| --- | --- | --- | --- | --- |
+| D1 | Pajak, service charge, diskon pada struk yang di-split | (a) dibagi proporsional ke item; (b) jadi baris sendiri dengan kategori pilihan user | (a) | Fase 4 – layar periksa |
+| D2 | Kategori biaya admin transfer | (a) user pilih tiap kali; (b) kategori tetap di pengaturan | (b) | Fase 5 |
+| D3 | Gate scan juga wajib minimal 1 dompet? | Ya / Tidak | Ya | Fase 3 – onboarding |
+| D4 | Metode login | Email+password / Google Sign-In / keduanya | Google Sign-In | Fase 1 |
+| D5 | Isi template kategori | Daftar dari user | Minta user kirim daftar | Fase 3 |
+| D6 | Nomor rekening penerima | Simpan lengkap / samarkan (4 digit terakhir) | Samarkan | Fase 5 |
+| D7 | Target akurasi sebelum lanjut ke UI scan | Total ≥ 98%, item ≥ 90%, atau lain | Pakai angka ini | Fase 2 |
+| D8 | Bukti transfer yang **diterima** dari orang lain | Dibaca sebagai pemasukan / manual saja | Manual dulu | Fase 5 |
+
+Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ketiga format, **termasuk contoh myBCA** karena formatnya belum terverifikasi), ±10 bukti QRIS.
+
+---
+
+## 4. Tech stack
+
+**Aplikasi (Flutter, Dart 3, null-safety)**
+
+- `supabase_flutter` — auth, database, memanggil Edge Function
+- `flutter_riverpod` — state management (gunakan Riverpod generator bila cocok)
+- `go_router` — navigasi + redirect guard (login, gate kategori)
+- `google_mlkit_document_scanner` — kamera dengan auto-crop (Android); fallback `image_picker` untuk iOS & galeri
+- `image_picker` — pilih dari galeri
+- `flutter_image_compress` — kompres gambar sebelum upload
+- `receive_sharing_intent` — terima gambar dari menu Bagikan (aplikasi BCA / e-wallet)
+- `fl_chart` — grafik laporan
+- `intl` — format Rupiah (`id_ID`) dan tanggal
+- `freezed` + `json_serializable` — model data
+- Test: `flutter_test`, `mocktail`
+
+**Server (Supabase)**
+
+- Postgres dengan migrasi di `supabase/migrations/`
+- RLS di **semua** tabel
+- Edge Function TypeScript/Deno: `supabase/functions/extract-document/`
+- Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.6-flash`, harus bisa diganti tanpa ubah kode)
+
+**AI**
+
+- Gemini API (REST `generateContent`) dengan structured output (`responseMimeType: "application/json"` + JSON schema). **Cek dokumentasi Gemini terbaru** untuk nama field schema dan nama model yang berlaku saat implementasi.
+- Gunakan **tier berbayar** (data tier gratis dipakai Google untuk meningkatkan produk).
+
+## 5. Struktur proyek
+
+```
+finance_app/
+├── PLAN.md
+├── CLAUDE.md                      # ringkasan aturan kerja (buat di Fase 1)
+├── app/                           # proyek Flutter
+│   ├── lib/
+│   │   ├── main.dart
+│   │   ├── app/                   # router, theme, bootstrap
+│   │   ├── core/                  # money (Rupiah), date utils, errors, supabase client
+│   │   └── features/
+│   │       ├── auth/
+│   │       ├── onboarding/        # dompet pertama + kategori (gate)
+│   │       ├── wallets/
+│   │       ├── categories/
+│   │       ├── transactions/      # list, detail, form manual, split lines
+│   │       ├── scan/              # capture, upload, review screen
+│   │       ├── budgets/
+│   │       └── reports/
+│   └── test/
+├── supabase/
+│   ├── migrations/
+│   ├── functions/
+│   │   └── extract-document/
+│   │       ├── index.ts
+│   │       ├── prompt.ts
+│   │       ├── schema.ts
+│   │       ├── normalize.ts
+│   │       └── validate.ts
+│   └── tests/                     # tes RLS (SQL / pgTAP)
+└── tools/
+    └── eval/                      # skrip evaluasi akurasi Gemini (Deno atau Python)
+        ├── dataset/               # gambar uji + ground truth JSON (JANGAN di-commit ke repo publik)
+        └── run_eval.ts
+```
+
+## 6. Model data (Postgres)
+
+Aturan umum:
+
+- Uang disimpan sebagai **`bigint` rupiah** (tanpa desimal). Jangan pakai `double` di Dart untuk uang; gunakan `int`.
+- Semua tabel punya `user_id uuid not null default auth.uid() references auth.users`.
+- RLS: `user_id = auth.uid()` untuk select/insert/update/delete.
+- Kategori disimpan di **baris** (`transaction_lines`), bukan di transaksi, agar struk bisa di-split.
+
+```sql
+-- Enums
+create type wallet_kind as enum ('bank', 'ewallet', 'cash', 'other');
+create type category_type as enum ('expense', 'income');
+create type transaction_type as enum ('expense', 'income', 'transfer');
+create type transaction_source as enum ('manual', 'receipt', 'bca_transfer', 'qris');
+create type line_kind as enum ('item', 'tax', 'service', 'discount', 'admin_fee', 'rounding', 'other');
+
+create table wallets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null,
+  kind wallet_kind not null,
+  opening_balance bigint not null default 0,
+  archived boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  parent_id uuid references categories(id),
+  name text not null,
+  type category_type not null,
+  icon text,
+  color text,
+  sort_order int not null default 0,
+  archived boolean not null default false,
+  created_at timestamptz not null default now()
+);
+-- Constraint (trigger): parent harus milik user yang sama, bertipe sama, dan parent itu sendiri tidak punya parent (maks. 2 level).
+
+create table extractions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  doc_type text not null,            -- receipt | bca_transfer | qris_payment | unknown
+  model text not null,
+  raw_json jsonb not null,
+  warnings jsonb not null default '[]',
+  status text not null default 'draft', -- draft | saved | discarded
+  created_at timestamptz not null default now()
+);
+
+create table transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  type transaction_type not null,
+  wallet_id uuid not null references wallets(id),
+  to_wallet_id uuid references wallets(id),          -- hanya untuk type = 'transfer'
+  occurred_at timestamptz not null,
+  total_amount bigint not null check (total_amount >= 0),
+  merchant_or_party text,
+  note text,
+  source transaction_source not null default 'manual',
+  reference_no text,
+  extraction_id uuid references extractions(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((type = 'transfer') = (to_wallet_id is not null)),
+  check (to_wallet_id is null or to_wallet_id <> wallet_id)
+);
+create unique index transactions_ref_unique
+  on transactions (user_id, source, reference_no)
+  where reference_no is not null;
+
+create table transaction_lines (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  transaction_id uuid not null references transactions(id) on delete cascade,
+  category_id uuid not null references categories(id),
+  description text,
+  qty numeric(10,3),
+  unit_price bigint,
+  amount bigint not null,            -- boleh negatif hanya untuk line_kind = 'discount' (tergantung jawaban D1)
+  line_kind line_kind not null default 'item',
+  sort_order int not null default 0
+);
+
+create table budgets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  category_id uuid not null references categories(id),
+  month date not null,               -- selalu tanggal 1 bulan tsb
+  amount bigint not null check (amount > 0),
+  unique (user_id, category_id, month)
+);
+```
+
+Aturan integritas (implementasikan sebagai trigger/constraint, plus validasi di aplikasi):
+
+1. Transaksi `expense`/`income`: jumlah `transaction_lines.amount` = `total_amount` (cek dengan **deferred constraint trigger** agar header + baris bisa diinsert dalam satu transaksi DB). Simpan header + baris lewat **satu RPC** (`create_transaction_with_lines`) supaya atomik.
+2. Transaksi `transfer` (pindah dana) **tidak punya** baris. Biaya admin = transaksi `expense` terpisah yang ditautkan (tambahkan kolom `related_transaction_id` bila perlu).
+3. Kategori baris harus bertipe sama dengan tipe transaksi (expense ↔ expense).
+4. Kategori yang sudah dipakai tidak bisa dihapus, hanya diarsipkan. **Kategori pengeluaran aktif terakhir tidak bisa diarsipkan/dihapus.**
+5. Fungsi `has_active_expense_category()` (security invoker) dipakai oleh aplikasi dan Edge Function untuk gate.
+
+Views untuk laporan (security invoker):
+
+- `v_wallet_balances` — saldo per dompet = opening_balance + pemasukan − pengeluaran ± pindah dana.
+- `v_monthly_expense_by_category` — total per kategori per bulan, termasuk roll-up sub-kategori ke induk.
+- `v_budget_progress` — budget vs realisasi per kategori per bulan.
+
+## 7. Alur pengguna
+
+### A. Onboarding + gate kategori
+
+1. Daftar/masuk (metode: lihat D4).
+2. Buat dompet pertama (nama, jenis, saldo awal).
+3. Layar kategori: tampilkan template (lihat D5) sebagai pilihan **yang belum dicentang**. User mencentang template dan/atau membuat kategori sendiri, termasuk sub-kategori.
+4. Tombol "Lanjut" aktif hanya jika ada **≥ 1 kategori pengeluaran**.
+5. Gate di router: jika belum ada kategori pengeluaran aktif (dan dompet, tergantung D3), tombol Scan menampilkan ajakan "Buat kategori dulu" yang membuka layar kategori.
+6. Gate kedua di server: Edge Function menolak dengan error `NO_CATEGORY` jika user tidak punya kategori pengeluaran aktif.
+
+### B. Scan struk (split per item)
+
+1. Ambil foto (document scanner dengan auto-crop) atau pilih dari galeri.
+2. Kompres: sisi terpanjang ±1600 px, JPEG kualitas ±80.
+3. Kirim ke Edge Function `extract-document` (base64 atau multipart) dengan `doc_type_hint` = `auto | receipt | bca_transfer | qris_payment`.
+4. Terima draf + peringatan.
+5. **Layar periksa**: semua field bisa diedit; field dengan confidence < 0,8 disorot kuning; total yang tidak cocok disorot merah dan memblokir tombol Simpan.
+6. Penetapan kategori: multi-select item → "Set kategori"; juga "Semua item ke kategori X". Setiap item **wajib** punya kategori.
+7. Pajak/service/diskon: sesuai jawaban D1.
+8. Pilih dompet sumber → Simpan (RPC atomik).
+
+### C. Bukti transfer BCA
+
+1. Dari galeri atau menu Bagikan.
+2. AI mengekstrak: tanggal, jam, nominal, biaya, rekening & nama penerima, bank tujuan, berita, nomor referensi, status, format (`m-BCA | myBCA | KlikBCA`).
+3. Status bukan "Berhasil"/"Sukses" → peringatan; simpan hanya dengan konfirmasi.
+4. `reference_no` sudah ada → tampilkan "Bukti ini sudah tercatat" dan cegah duplikat.
+5. User memilih:
+   - **Pengeluaran**: pilih kategori (boleh dipecah ke beberapa baris).
+   - **Pindah dana**: pilih dompet tujuan milik sendiri → transaksi `transfer`.
+6. Biaya admin → transaksi pengeluaran terpisah (kategori sesuai D2).
+
+Field yang diketahui dari format KlikBCA: Tanggal, Jam, Nomor Referensi, Nomor Rekening, Nama Penerima, Kota, Bank, Cabang, Jumlah, Biaya, Berita, Layanan Transfer (LLG/RTGS/dll.), Jenis Transfer, Nomor Urut, Status.
+Field yang diketahui dari m-BCA: "m-Transfer: Berhasil", tanggal transaksi, rekening tujuan, nama penerima, total transfer, nomor transaksi.
+Format myBCA: **belum terverifikasi** — gunakan contoh dari user.
+
+### D. Bukti bayar QRIS
+
+1. Screenshot dari aplikasi bank/e-wallet.
+2. AI mengekstrak: nama merchant, nominal, tanggal, jam, nomor referensi, aplikasi pembayar.
+3. Selalu `expense`; user pilih kategori + dompet → Simpan.
+
+### E. Manual
+
+Pemasukan, pengeluaran (dengan split), dan pindah dana bisa dicatat tanpa foto, memakai komponen layar periksa yang sama.
+
+## 8. Edge Function `extract-document`
+
+**Request**
+
+```json
+{ "image_base64": "...", "mime_type": "image/jpeg", "doc_type_hint": "auto" }
+```
+
+Header `Authorization: Bearer <access token user>`.
+
+**Langkah**
+
+1. Verifikasi JWT; ambil `user_id`.
+2. Rate limit sederhana (mis. 30 panggilan/hari/user, hitung dari tabel `extractions`).
+3. Cek `has_active_expense_category()`; jika false → `403 { "error": "NO_CATEGORY" }`.
+4. Panggil Gemini: gambar + prompt + JSON schema, `temperature: 0`.
+5. Normalisasi (`normalize.ts`):
+   - Angka format Indonesia: `"25.000"` → 25000, `"25.000,00"` → 25000, `"Rp 1.250.000"` → 1250000.
+   - Tanggal → ISO 8601, zona waktu `Asia/Jakarta` bila tidak ada zona.
+6. Validasi (`validate.ts`) → daftar `warnings`.
+7. Simpan ke `extractions` (raw_json + warnings, **tanpa gambar**).
+8. Kembalikan `{ extraction_id, draft, warnings }`.
+9. Jangan pernah me-log isi gambar atau base64.
+
+**Skema keluaran Gemini (target)**
+
+```json
+{
+  "doc_type": "receipt | bca_transfer | qris_payment | unknown",
+  "merchant_or_party": "string | null",
+  "occurred_at": "2026-12-18T17:38:00+07:00",
+  "currency": "IDR",
+  "items": [
+    { "name": "string", "qty": 1, "unit_price": 25000, "amount": 25000 }
+  ],
+  "discount": 0,
+  "tax": 0,
+  "service_charge": 0,
+  "rounding": 0,
+  "admin_fee": 0,
+  "total": 25000,
+  "reference_no": "string | null",
+  "payment_app": "string | null",
+  "transfer": {
+    "bca_format": "m-BCA | myBCA | KlikBCA | null",
+    "to_account": "string | null",
+    "to_name": "string | null",
+    "to_bank": "string | null",
+    "note": "string | null",
+    "transfer_service": "string | null",
+    "status": "string | null"
+  },
+  "field_confidence": { "total": 0.98, "items": 0.85, "occurred_at": 0.9, "reference_no": 0.95 }
+}
+```
+
+**Aturan prompt (`prompt.ts`)**
+
+- Semua nominal ditulis sebagai bilangan bulat rupiah.
+- Jangan menebak nilai yang tidak terbaca → `null`.
+- Satu baris struk = satu item; baris modifier (mis. "+ extra shot", "Less sugar") digabung ke item di atasnya.
+- Kenali label Indonesia: PPN, PB1, Pajak Resto, Service, Svc, Disc/Diskon, Pembulatan, Biaya Admin, Total, Grand Total, Tunai, Kembali.
+- Jangan masukkan "Tunai", "Kembali", "Bayar" sebagai item.
+- BCA: salin nomor referensi/nomor transaksi persis, termasuk huruf dan tanda hubung.
+- Gambar bukan dokumen yang didukung → `doc_type: "unknown"`.
+
+**Validasi otomatis**
+
+| Cek | Aturan | Jika gagal |
+| --- | --- | --- |
+| Total struk | Σ item − diskon + pajak + service + pembulatan = total (toleransi Rp100) | `TOTAL_MISMATCH` (blokir simpan sampai diperbaiki) |
+| Item | qty × unit_price = amount (toleransi Rp1) | `ITEM_MISMATCH` per item |
+| Tanggal | tidak di masa depan, tidak > 1 tahun lalu | `DATE_SUSPICIOUS` |
+| Duplikat | `reference_no` sudah ada, atau merchant + total sama dalam ±5 menit | `POSSIBLE_DUPLICATE` |
+| Status transfer | mengandung "Berhasil"/"Sukses"/"Success" | `TRANSFER_NOT_SUCCESS` |
+| Keyakinan | field_confidence < 0,8 | `LOW_CONFIDENCE:<field>` |
+| Tipe | `doc_type = unknown` | `UNSUPPORTED_DOCUMENT` |
+
+**Rencana cadangan akurasi** (hanya jika evaluasi Fase 2 gagal target): kirim juga teks hasil ML Kit Text Recognition (on-device) sebagai petunjuk di prompt, atau ulang panggilan dengan model kelas Pro hanya untuk dokumen yang gagal validasi.
+
+## 9. Layar v1
+
+| Layar | Isi |
+| --- | --- |
+| Masuk / Daftar | Sesuai D4 |
+| Onboarding | Dompet pertama → kategori (gate) |
+| Beranda | Saldo per dompet, pengeluaran bulan ini, progres budget, tombol Scan & Tambah |
+| Scan | Kamera auto-crop, galeri, pilihan jenis dokumen (otomatis/struk/BCA/QRIS) |
+| Periksa transaksi | Field hasil AI, daftar item, set kategori per item, dompet, peringatan |
+| Riwayat | Daftar transaksi, filter dompet/kategori/bulan, edit, hapus |
+| Kategori | Pohon induk > sub, buat/ubah/arsipkan, ikon & warna, urutan |
+| Dompet | Buat/ubah dompet, saldo awal, pindah dana manual |
+| Budget & Laporan | Budget per kategori per bulan; grafik pengeluaran per kategori dan tren bulanan |
+
+UI dalam Bahasa Indonesia. Format uang: `Rp25.000` (locale `id_ID`, tanpa desimal).
+
+## 10. Roadmap & kriteria selesai
+
+Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang selesai, dan minta user konfirmasi sebelum fase berikutnya.
+
+### Fase 1 — Fondasi
+- [ ] Tanya D4 (login).
+- [ ] Buat proyek Flutter (`app/`) dan struktur folder.
+- [ ] Setup Supabase lokal (`supabase init`, `supabase start`) + migrasi skema Bagian 6 + RLS.
+- [ ] Login/daftar + router guard.
+- [ ] Buat `CLAUDE.md` berisi aturan kerja singkat proyek ini.
+- **Selesai jika**: login berjalan di emulator Android; tes RLS membuktikan user B tidak bisa membaca/mengubah data user A.
+
+### Fase 2 — Data uji & evaluasi Gemini (sebelum UI scan)
+- [ ] Tanya D7 (target akurasi) dan minta dataset dari user.
+- [ ] Format ground truth JSON per gambar di `tools/eval/dataset/`.
+- [ ] Implementasi `prompt.ts`, `schema.ts`, `normalize.ts`, `validate.ts` (bisa dipakai bersama oleh Edge Function dan skrip eval).
+- [ ] `run_eval.ts`: hitung akurasi per field (total, tanggal, merchant, reference_no), F1 item (nama + amount), % dokumen lolos validasi total.
+- [ ] Bandingkan minimal: model Flash vs Flash-Lite (dan Pro bila perlu).
+- **Selesai jika**: target D7 tercapai; hasil dan model terpilih dicatat di `tools/eval/RESULTS.md`.
+
+### Fase 3 — Inti pencatatan manual
+- [ ] Tanya D3 dan D5.
+- [ ] CRUD dompet, kategori (+ sub-kategori, arsip, template), gate kategori.
+- [ ] RPC `create_transaction_with_lines`; form manual pengeluaran/pemasukan dengan split; pindah dana; riwayat.
+- **Selesai jika**: semua jenis transaksi bisa dicatat, saldo dompet benar, kategori pengeluaran terakhir tidak bisa dihapus, scan terkunci tanpa kategori.
+
+### Fase 4 — Scan struk
+- [ ] Tanya D1.
+- [ ] Deploy Edge Function `extract-document`.
+- [ ] Layar Scan (document scanner + galeri + kompresi).
+- [ ] Layar Periksa dengan split per item, sorotan peringatan, blokir simpan saat `TOTAL_MISMATCH`.
+- **Selesai jika**: 10 struk baru (di luar dataset uji) tercatat dengan benar.
+
+### Fase 5 — Bukti BCA & QRIS
+- [ ] Tanya D2, D6, D8.
+- [ ] Dukungan tiga format BCA, deteksi duplikat via `reference_no`, pilihan pengeluaran vs pindah dana, biaya admin.
+- [ ] QRIS.
+- [ ] Terima gambar dari menu Bagikan (`receive_sharing_intent`).
+- **Selesai jika**: semua bukti di dataset uji terbaca; bukti yang sama ditolak saat discan kedua kali.
+
+### Fase 6 — Budget, laporan, rilis Android
+- [ ] Budget per kategori per bulan + progres.
+- [ ] Grafik (fl_chart): pengeluaran per kategori (bulan terpilih), tren 6 bulan.
+- [ ] Ekspor/backup sederhana (lihat Bagian 12).
+- [ ] Build rilis Android (APK atau Play Console internal testing).
+- **Selesai jika**: dipakai harian 2 minggu tanpa bug yang menghilangkan data.
+
+Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, fitur lain sesuai permintaan user.
+
+## 11. Pengujian
+
+- Unit test: parser Rupiah, normalisasi tanggal, semua aturan validasi, logika alokasi pajak/diskon (setelah D1).
+- Tes RLS: dua akun, coba baca/ubah data satu sama lain (harus gagal).
+- Tes constraint: total ≠ jumlah baris ditolak; kategori terakhir tidak bisa dihapus; transfer tanpa `to_wallet_id` ditolak.
+- Widget test: layar periksa (split item, total tidak cocok memblokir simpan), gate kategori.
+- Evaluasi AI: `tools/eval/run_eval.ts` dijalankan ulang setiap kali prompt atau model berubah.
+- Uji manual: foto redup, struk panjang (> 30 item), struk kusut/miring, screenshot m-BCA mode gelap.
+
+## 12. Keamanan, privasi, biaya
+
+- `GEMINI_API_KEY` **hanya** di Supabase secrets. Tidak boleh ada di kode Flutter, repo, atau log.
+- Aplikasi hanya memakai anon/publishable key Supabase. Service role key tidak pernah masuk ke aplikasi.
+- RLS di semua tabel; views memakai `security_invoker = true`.
+- Gambar tidak disimpan di Storage maupun log.
+- Opsional (disarankan): kunci aplikasi dengan biometrik/PIN (`local_auth`).
+- Dataset uji berisi data pribadi: tambahkan `tools/eval/dataset/` ke `.gitignore`.
+- Paket Supabase Free: proyek dijeda setelah 1 minggu tidak aktif dan **tanpa backup otomatis** → sediakan ekspor CSV di aplikasi dan/atau skrip `pg_dump` terjadwal.
+- Perkiraan biaya AI: model Flash ±US$0,01–0,02 per scan (harga standar mulai 1 Jan 2027: US$1,50 input / US$7,50 output per 1 juta token). 100 scan/bulan ≈ US$1–2. Jumlah token per scan diukur saat Fase 2.
+
+## 13. Aturan kerja untuk Claude Code
+
+1. Kerjakan satu fase dalam satu waktu; tunjukkan hasil dan minta konfirmasi user sebelum lanjut.
+2. Tanyakan keputusan terbuka (Bagian 3) tepat sebelum fase yang membutuhkannya.
+3. Tulis test bersama kode; jangan tandai tugas selesai jika test gagal.
+4. Semua perubahan skema lewat file migrasi baru; jangan ubah migrasi yang sudah diterapkan.
+5. Uang selalu `int`/`bigint` rupiah.
+6. Teks UI Bahasa Indonesia; kode, nama variabel, dan komentar boleh Bahasa Inggris.
+7. Bila dokumentasi library/API berbeda dari yang tertulis di sini (nama model Gemini, field schema, versi paket), ikuti dokumentasi terbaru dan catat perbedaannya ke user.
