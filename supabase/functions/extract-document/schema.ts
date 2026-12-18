@@ -1,4 +1,4 @@
-// Shared types + the JSON schema sent to Gemini (structured output).
+// Shared types + the JSON schema sent to the model (structured output).
 // Used by the extract-document Edge Function and by tools/eval.
 // Keep this file free of imports so it runs in both places unchanged.
 
@@ -173,3 +173,20 @@ export const EXTRACTION_SCHEMA = {
     "field_confidence",
   ],
 } as const;
+
+/**
+ * Deep copy of `schema` with `additionalProperties: false` on every object,
+ * as Groq's strict structured-output mode requires (every property must also
+ * be required, which EXTRACTION_SCHEMA already does).
+ */
+export function toStrictSchema<T>(schema: T): T {
+  if (Array.isArray(schema)) return schema.map((s) => toStrictSchema(s)) as T;
+  if (!schema || typeof schema !== "object") return schema;
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) copy[key] = toStrictSchema(value);
+  if (copy.type === "object") copy.additionalProperties = false;
+  return copy as T;
+}
+
+/** EXTRACTION_SCHEMA for Groq `response_format.json_schema` with `strict: true`. */
+export const STRICT_EXTRACTION_SCHEMA = toStrictSchema(EXTRACTION_SCHEMA);

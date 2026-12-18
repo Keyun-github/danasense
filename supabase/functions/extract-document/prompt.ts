@@ -1,4 +1,4 @@
-// Prompt for Gemini. Shared by the Edge Function and tools/eval.
+// Prompt for the extraction model (Gemini or Groq). Shared by the Edge Function and tools/eval.
 // Changing this file means re-running tools/eval (PLAN.md Bagian 11).
 
 import type { DocTypeHint } from "./schema.ts";
