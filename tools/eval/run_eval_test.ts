@@ -186,15 +186,18 @@ Deno.test("runCandidate stops a candidate when the daily quota runs out", async 
   });
 });
 
-Deno.test("runCandidate caches broken model output but not network errors", async () => {
+Deno.test("runCandidate caches broken model output; network failures stay pending", async () => {
   await withDataset(async (dir, deps) => {
     const { entries } = await loadDataset(`${dir}/data`, false);
     const first = await runCandidate(rc, entries, sequential, {
       ...deps,
       extract: fakeExtract({ a: "output", b: "network" }, []),
     });
-    assertEquals(first.result.completed, 3);
-    assertEquals(first.result.overall.errors, 2);
+    // a: the model answered badly -> scored wrong. b: no answer at all -> not scored yet.
+    assertEquals(first.result.completed, 2);
+    assertEquals(first.result.overall.errors, 1);
+    assertEquals(first.result.failures, [{ id: "b", error: "Network error: reset" }]);
+    assertEquals(first.docs.map((d) => d.id), ["a", "c"]);
 
     const calls: string[] = [];
     const second = await runCandidate(rc, entries, sequential, {
@@ -202,6 +205,8 @@ Deno.test("runCandidate caches broken model output but not network errors", asyn
       extract: fakeExtract({}, calls),
     });
     assertEquals(calls, ["b"]);
+    assertEquals(second.result.completed, 3);
+    assertEquals(second.result.failures, []);
     assertEquals(second.docs.find((d) => d.id === "a")!.error, "Model output is not valid JSON");
   });
 });

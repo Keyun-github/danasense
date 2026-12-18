@@ -85,12 +85,15 @@ menulis "X dari Y dokumen selesai" dengan kolom D7 ⏳. **Jalankan perintah yang
 dokumen yang sudah selesai diambil dari cache, hanya sisanya yang dipanggil. Kuota Gemini direset
 tengah malam waktu Pasifik (sekitar pukul 15.00 WIB).
 
-Cache otomatis tidak dipakai kalau gambar, model, level, hint, prompt, atau skema berubah. Kalau
-ground truth kamu koreksi, cukup jalankan ulang: skor dihitung ulang tanpa memanggil API. Pakai
-`--fresh` untuk memaksa semua dokumen dipanggil ulang.
+Cache otomatis tidak dipakai kalau gambar, model, level, hint, atau isi request (prompt, skema,
+parameter) berubah. Kalau ground truth kamu koreksi, cukup jalankan ulang: skor dihitung ulang tanpa
+memanggil API. Pakai `--fresh` untuk memaksa semua dokumen dipanggil ulang; kalau run `--fresh`
+terhenti karena kuota, lanjutkan besok **tanpa** `--fresh`.
 
-Jawaban rusak dari model (mis. JSON tidak valid) ikut disimpan dan dihitung salah. Error jaringan
-tidak disimpan, jadi dicoba lagi di run berikutnya.
+Jawaban rusak dari model (mis. JSON tidak valid atau terpotong) ikut disimpan dan dihitung salah.
+Panggilan yang tidak mendapat jawaban (error jaringan atau HTTP, setelah dicoba ulang) tidak
+disimpan dan belum dinilai: kolom D7 tetap ⏳, laporan menampilkan error pertamanya, dan run
+berikutnya mencoba dokumen itu lagi.
 
 Setiap run menulis `tools/eval/out/<waktu>/summary.md` (ringkasan) dan `results.json` (draf per
 dokumen). Keduanya berisi data pribadi dan sudah di-`.gitignore`.

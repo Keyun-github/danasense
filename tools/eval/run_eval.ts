@@ -160,7 +160,10 @@ export interface RunDeps {
   now: () => Date;
 }
 
-/** Fresh API answer, or null when the daily quota ran out (document not scored). */
+/**
+ * Fresh API answer (cached), "quota" when the daily quota ran out, or `failed` when the call
+ * got no answer at all (not cached; the next run tries the document again).
+ */
 async function callModel(
   rc: RunnableCandidate,
   entry: DatasetEntry,
@@ -168,7 +171,7 @@ async function callModel(
   hint: DocTypeHint,
   deps: RunDeps,
   key: string,
-): Promise<CachedCall | "quota"> {
+): Promise<CachedCall | "quota" | { failed: string }> {
   const started = performance.now();
   try {
     const res = await deps.extract(rc.candidate, {
@@ -191,19 +194,20 @@ async function callModel(
   } catch (e) {
     if (e instanceof ExtractError && e.kind === "quota") return "quota";
     const error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
-    const call: CachedCall = {
-      raw: null,
-      error,
-      usage: null,
-      latencyMs: null,
-      createdAt: new Date().toISOString(),
-    };
-    // A broken answer is the model's result and is kept, so scores stay stable across runs.
-    // Network/HTTP errors are not kept: the next run tries that document again.
+    // A broken answer is the model's result: kept and scored wrong, so scores stay stable.
     if (e instanceof ExtractError && e.kind === "output") {
+      const call: CachedCall = {
+        raw: null,
+        error,
+        usage: null,
+        latencyMs: null,
+        createdAt: new Date().toISOString(),
+      };
       await writeCache(deps.cacheDir, key, call);
+      return call;
     }
-    return call;
+    // No answer (network, HTTP, unexpected): not the model's fault, so not scored.
+    return { failed: error };
   }
 }
 
@@ -216,6 +220,7 @@ export async function runCandidate(
   const { candidate } = rc;
   let done = 0;
   let stopped: string | null = null;
+  const failures: CandidateResult["failures"] = [];
   const settled = await pool(
     entries,
     concurrencyFor(candidate, opts),
@@ -229,6 +234,11 @@ export async function runCandidate(
       if (call === "quota") {
         stopped ??= "kuota harian habis";
         console.error(`  [${candidate.label}] ${entry.id}: kuota harian habis, berhenti`);
+        return null;
+      }
+      if ("failed" in call) {
+        failures.push({ id: entry.id, error: call.failed });
+        console.error(`  [${candidate.label}] ${entry.id}: gagal, ${call.failed.slice(0, 200)}`);
         return null;
       }
 
@@ -286,6 +296,7 @@ export async function runCandidate(
       planned: entries.length,
       completed: docs.length,
       stopped,
+      failures: failures.sort((a, b) => a.id.localeCompare(b.id)),
     },
   };
 }
@@ -350,6 +361,7 @@ async function main(): Promise<number> {
     hint: opts.hint,
     documents: entries.length,
     skipped,
+    fresh: opts.fresh,
   });
   const outDir = `tools/eval/out/${stamp}`;
   await Deno.mkdir(outDir, { recursive: true });

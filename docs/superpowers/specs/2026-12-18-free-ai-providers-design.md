@@ -1,6 +1,6 @@
 # Desain: model AI gratis untuk ekstraksi dokumen (Gemini Flash-Lite + Groq Qwen)
 
-Tanggal: 2026-12-18 · Status: menunggu persetujuan user · Ukuran: perubahan kecil-menengah
+Tanggal: 2026-12-18 · Status: disetujui user (2026-12-18) · Ukuran: perubahan kecil-menengah
 (kode ekstraksi bersama + skrip eval + dokumen; belum ada Edge Function)
 
 ## Kenapa

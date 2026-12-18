@@ -5,16 +5,18 @@
 
 import { encodeHex } from "@std/encoding/hex";
 import {
-  buildUserPrompt,
-  PROMPT_VERSION,
-  SYSTEM_INSTRUCTION,
-} from "../../supabase/functions/extract-document/prompt.ts";
-import type { ModelSpec, TokenUsage } from "../../supabase/functions/extract-document/provider.ts";
-import {
-  type DocTypeHint,
-  EXTRACTION_SCHEMA,
-  STRICT_EXTRACTION_SCHEMA,
-} from "../../supabase/functions/extract-document/schema.ts";
+  buildRequestBody,
+  GEMINI_API_REVISION,
+  GEMINI_ENDPOINT,
+} from "../../supabase/functions/extract-document/gemini.ts";
+import { buildGroqBody, GROQ_ENDPOINT } from "../../supabase/functions/extract-document/groq.ts";
+import { PROMPT_VERSION } from "../../supabase/functions/extract-document/prompt.ts";
+import type {
+  ModelSpec,
+  ProviderRequest,
+  TokenUsage,
+} from "../../supabase/functions/extract-document/provider.ts";
+import type { DocTypeHint } from "../../supabase/functions/extract-document/schema.ts";
 
 export const CACHE_DIR = "tools/eval/out/cache";
 
@@ -28,14 +30,24 @@ export interface CachedCall {
   createdAt: string;
 }
 
-/** Everything about the request besides the image and model that shapes the answer. */
+/**
+ * The request each provider would send, without the image and the key. Any change to it
+ * (prompt, schema, sampling settings, endpoint, API revision) changes the cache key, so a fix
+ * to a client never reuses answers produced by the old request.
+ */
 export function promptMaterial(spec: ModelSpec, hint: DocTypeHint): string {
-  return JSON.stringify({
-    promptVersion: PROMPT_VERSION,
-    system: SYSTEM_INSTRUCTION,
-    user: buildUserPrompt(hint),
-    schema: spec.provider === "groq" ? STRICT_EXTRACTION_SCHEMA : EXTRACTION_SCHEMA,
-  });
+  const req: ProviderRequest = {
+    model: spec.model,
+    level: spec.level,
+    apiKey: "",
+    imageBase64: "",
+    mimeType: "",
+    docTypeHint: hint,
+  };
+  const request = spec.provider === "groq"
+    ? { endpoint: GROQ_ENDPOINT, body: buildGroqBody(req) }
+    : { endpoint: GEMINI_ENDPOINT, apiRevision: GEMINI_API_REVISION, body: buildRequestBody(req) };
+  return JSON.stringify({ promptVersion: PROMPT_VERSION, ...request });
 }
 
 async function sha256Hex(data: Uint8Array | string): Promise<string> {
@@ -44,7 +56,7 @@ async function sha256Hex(data: Uint8Array | string): Promise<string> {
   return encodeHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes))));
 }
 
-/** Changes whenever the image, model, level, hint, prompt or schema changes. */
+/** Changes whenever the image, model, level, hint or anything else in the request changes. */
 export async function cacheKey(
   imageBytes: Uint8Array,
   spec: ModelSpec,

@@ -1,6 +1,7 @@
 import { assertAlmostEquals, assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
 import { summarize } from "./metrics.ts";
 import {
+  type CandidateResult,
   concurrencyFor,
   costUsd,
   formatReport,
@@ -119,6 +120,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
       planned: 1,
       completed: 1,
       stopped: null,
+      failures: [],
     }],
     {
       date: "2026-12-19 10:00 UTC",
@@ -126,6 +128,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
       hint: "auto",
       documents: 1,
       skipped: [],
+      fresh: false,
     },
   );
   assertStringIncludes(md, "| `gemini-helium:minimal` | ✅ | 100.0% (1/1) |");
@@ -158,6 +161,7 @@ Deno.test("formatReport marks incomplete runs and explains how to resume", () =>
       planned: 3,
       completed: 1,
       stopped: "kuota harian habis",
+      failures: [],
     }],
     {
       date: "2026-12-19 10:00 UTC",
@@ -165,6 +169,7 @@ Deno.test("formatReport marks incomplete runs and explains how to resume", () =>
       hint: "auto",
       documents: 3,
       skipped: ["groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)"],
+      fresh: false,
     },
   );
   const row = md.split("\n").find((l) => l.startsWith("| `gemini-3.5-flash-lite:minimal` | "))!;
@@ -173,4 +178,57 @@ Deno.test("formatReport marks incomplete runs and explains how to resume", () =>
   assertStringIncludes(md, "1 dari 3 dokumen selesai (kuota harian habis)");
   assertStringIncludes(md, "Jalankan perintah yang sama besok");
   assertStringIncludes(md, "Dilewati: groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)");
+});
+
+function partialResult(over: Partial<CandidateResult>): CandidateResult {
+  const overall = summarize([{
+    doc_type: true,
+    total: true,
+    occurred_at: true,
+    merchant: true,
+    reference_no: true,
+    items: null,
+    total_validation_passed: null,
+  }]);
+  return {
+    candidate: parseCandidates("groq/qwen/qwen3.8-27b:none")[0],
+    overall,
+    byDocType: { qris_payment: overall },
+    usage: { avgInput: 3000, avgOutput: 300, avgThought: 0, avgCostUsd: 0.0036 },
+    latencyMs: { p50: 1000, p95: 2000 },
+    planned: 3,
+    completed: 3,
+    stopped: null,
+    failures: [],
+    ...over,
+  };
+}
+
+const meta = (fresh: boolean) => ({
+  date: "2026-12-19 10:00 UTC",
+  promptVersion: "v1",
+  hint: "auto",
+  documents: 3,
+  skipped: [],
+  fresh,
+});
+
+Deno.test("formatReport: failed calls keep D7 pending and show the error", () => {
+  const md = formatReport(
+    [partialResult({ completed: 2, failures: [{ id: "b", error: "Groq HTTP 400: bad body" }] })],
+    meta(false),
+  );
+  const row = md.split("\n").find((l) => l.startsWith("| `groq/qwen/qwen3.8-27b:none` | "))!;
+  assertStringIncludes(row, "| ⏳ |");
+  assertStringIncludes(md, "2 dari 3 dokumen selesai (1 dokumen gagal dipanggil)");
+  assertStringIncludes(md, "Jalankan perintah yang sama lagi untuk melanjutkan");
+  assertStringIncludes(md, "Groq HTTP 400: bad body");
+});
+
+Deno.test("formatReport: resume advice after --fresh drops --fresh", () => {
+  const md = formatReport(
+    [partialResult({ completed: 1, stopped: "kuota harian habis" })],
+    meta(true),
+  );
+  assertStringIncludes(md, "Jalankan perintah yang sama tanpa `--fresh` besok untuk melanjutkan");
 });

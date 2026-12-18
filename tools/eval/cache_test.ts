@@ -1,6 +1,11 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { parseModelSpec } from "../../supabase/functions/extract-document/provider.ts";
-import { type CachedCall, cacheKey, readCache, writeCache } from "./cache.ts";
+import {
+  GEMINI_API_REVISION,
+  GEMINI_ENDPOINT,
+} from "../../supabase/functions/extract-document/gemini.ts";
+import { GROQ_ENDPOINT } from "../../supabase/functions/extract-document/groq.ts";
+import { type CachedCall, cacheKey, promptMaterial, readCache, writeCache } from "./cache.ts";
 
 const image = new Uint8Array([1, 2, 3]);
 const flashLite = parseModelSpec("gemini-3.5-flash-lite:minimal");
@@ -49,4 +54,21 @@ Deno.test("readCache: missing or corrupt file is a miss", async () => {
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
+});
+
+Deno.test("promptMaterial covers the whole request each provider sends", () => {
+  const groq = JSON.parse(promptMaterial(parseModelSpec("groq/qwen/qwen3.8-27b:none"), "auto"));
+  assertEquals(groq.endpoint, GROQ_ENDPOINT);
+  assertEquals(groq.body.temperature, 0);
+  assertEquals(groq.body.seed, 0);
+  assertEquals(groq.body.reasoning_effort, "none");
+  assertEquals(groq.body.response_format.json_schema.strict, true);
+
+  const gemini = JSON.parse(promptMaterial(flashLite, "receipt"));
+  assertEquals(gemini.endpoint, GEMINI_ENDPOINT);
+  assertEquals(gemini.apiRevision, GEMINI_API_REVISION);
+  assertEquals(gemini.body.store, false);
+  assertEquals(gemini.body.generation_config, { seed: 0, thinking_level: "minimal" });
+  // The key is never part of the material, so it never reaches a cache file name.
+  assertEquals(JSON.stringify(gemini).includes("apiKey"), false);
 });

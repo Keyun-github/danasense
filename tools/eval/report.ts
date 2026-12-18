@@ -60,7 +60,9 @@ export const USAGE = `Pemakaian: deno task eval -- [opsi]
   --dataset <folder>       default tools/eval/dataset
 
 Hasil per dokumen disimpan di tools/eval/out/cache. Kalau kuota harian habis, jalankan
-perintah yang sama besok: dokumen yang sudah selesai tidak dipanggil ulang.
+perintah yang sama besok (tanpa --fresh): dokumen yang sudah selesai tidak dipanggil ulang.
+Dokumen yang gagal dipanggil (error jaringan/HTTP) belum dinilai dan dicoba lagi di run
+berikutnya.
 
 Butuh GEMINI_API_KEY dan/atau GROQ_API_KEY di environment (jangan ditulis ke file).
 Kandidat yang key-nya tidak ada dilewati.`;
@@ -171,6 +173,11 @@ export interface CandidateResult {
   completed: number;
   /** Why the candidate stopped early (e.g. daily quota), or null. */
   stopped: string | null;
+  /**
+   * Documents whose call got no answer (network/HTTP error after retries). Not the model's
+   * fault, so not scored; the next run tries them again.
+   */
+  failures: { id: string; error: string }[];
 }
 
 /** ⏳ until every planned document is scored, so a partial run is never read as pass/fail. */
@@ -190,6 +197,8 @@ export function formatReport(
     documents: number;
     /** Candidates not run, with the reason (e.g. missing API key). */
     skipped: string[];
+    /** The run ignored the cache (--fresh). */
+    fresh: boolean;
   },
 ): string {
   const lines: string[] = [];
@@ -238,12 +247,22 @@ export function formatReport(
   if (incomplete.length) {
     lines.push("");
     for (const r of incomplete) {
+      const reasons = [
+        r.stopped,
+        r.failures.length ? `${r.failures.length} dokumen gagal dipanggil` : null,
+      ].filter(Boolean);
+      const command = meta.fresh ? "perintah yang sama tanpa `--fresh`" : "perintah yang sama";
       lines.push(
         `- \`${r.candidate.label}\`: ${r.completed} dari ${r.planned} dokumen selesai` +
-          (r.stopped ? ` (${r.stopped})` : "") +
-          ". Jalankan perintah yang sama besok untuk melanjutkan; dokumen yang sudah selesai " +
-          "tidak dipanggil ulang.",
+          (reasons.length ? ` (${reasons.join("; ")})` : "") +
+          `. Jalankan ${command} ${r.stopped ? "besok" : "lagi"} untuk melanjutkan; ` +
+          "dokumen yang sudah selesai tidak dipanggil ulang.",
       );
+      const first = r.failures[0];
+      if (first) {
+        const error = first.error.replace(/\s+/g, " ").slice(0, 300);
+        lines.push(`  Error pertama (${first.id}): ${error}`);
+      }
     }
   }
   if (meta.skipped.length) {
