@@ -1,0 +1,6 @@
+{
+  "SUPABASE_URL": "https://<project-ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "<publishable key dari Supabase>",
+  "GOOGLE_WEB_CLIENT_ID": "<web client id>.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": ""
+}

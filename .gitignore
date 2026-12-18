@@ -1,0 +1,14 @@
+# Supabase local CLI state and secrets
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+.env
+.env.*
+
+# Evaluation dataset contains personal data (receipts, bank transfers) — never commit
+tools/eval/dataset/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,50 @@
+# CLAUDE.md — aturan kerja DanaSense
+
+Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
+
+## Aturan
+
+1. Kerjakan **satu fase** dalam satu waktu (Roadmap di PLAN.md Bagian 10). Di akhir fase: jalankan semua tes, ringkas hasilnya, dan minta konfirmasi user sebelum lanjut.
+2. **Keputusan terbuka (PLAN.md Bagian 3) wajib ditanyakan ke user** tepat sebelum fase yang membutuhkannya. Jangan membuat asumsi sendiri. Ini juga berlaku untuk hal lain yang belum diputuskan.
+3. Tulis tes bersama kode. Jangan tandai tugas selesai kalau ada tes yang gagal.
+4. Semua perubahan skema lewat **file migrasi baru** di `supabase/migrations/`. Jangan mengubah migrasi yang sudah diterapkan.
+5. Uang selalu `int` (Dart) / `bigint` (Postgres) dalam rupiah. Jangan pakai `double`.
+6. Teks UI dalam Bahasa Indonesia. Kode, nama variabel, dan komentar boleh dalam Bahasa Inggris.
+7. Kalau dokumentasi library/API berbeda dari PLAN.md (nama model Gemini, field schema, versi paket), ikuti dokumentasi terbaru dan laporkan perbedaannya ke user.
+8. Rahasia (`GEMINI_API_KEY`, service role key) hanya di Supabase secrets. Tidak boleh ada di aplikasi, repo, atau log. Aplikasi hanya memakai publishable key.
+
+## Keputusan yang sudah dijawab user
+
+| No | Keputusan | Jawaban |
+| --- | --- | --- |
+| D4 | Metode login | Google Sign-In, alur **native** (`google_sign_in` 7.x + `signInWithIdToken`) |
+| — | Proyek Supabase | `danasense` (ref `garqbvufnqrkafldkpde`), region Singapore |
+| — | applicationId / bundle id | `com.danasense.app`, nama tampilan "DanaSense" |
+| — | Alur git | Commit langsung ke branch `development` |
+
+D1, D2, D3, D5, D6, D7, D8 belum dijawab.
+
+## Struktur
+
+- `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
+- `supabase/migrations/` — skema Postgres + RLS.
+- `supabase/tests/database/` — tes pgTAP (RLS, constraint).
+- `docs/` — panduan setup.
+
+## Perintah
+
+```bash
+# Aplikasi
+cd app
+flutter pub get
+flutter analyze
+flutter test
+flutter run --dart-define-from-file=env/dev.json   # salin env/example.json -> env/dev.json
+
+# Database lokal (butuh Docker)
+supabase db start          # menerapkan migrasi
+supabase test db           # menjalankan tes pgTAP
+supabase db reset          # ulang dari nol
+```
+
+Migrasi ke cloud: versi file migrasi lokal harus sama dengan versi yang tercatat di proyek cloud (`supabase migration list`).
