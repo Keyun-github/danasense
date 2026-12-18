@@ -1,11 +1,13 @@
-// Evaluates Gemini extraction against the ground truth in tools/eval/dataset.
-// Usage: deno task eval -- --help
+// Evaluates document extraction (Gemini and/or Groq) against the ground truth
+// in tools/eval/dataset. Usage: deno task eval -- --help
 //
-// The dataset and tools/eval/out contain personal data and are git-ignored.
-// The API key is read from the environment only and never printed.
+// The dataset and tools/eval/out (results + cache) contain personal data and
+// are git-ignored. API keys are read from the environment only and never
+// printed or cached. Answers are cached per document, so a run stopped by a
+// daily quota resumes where it left off.
 
 import { encodeBase64 } from "@std/encoding/base64";
-import { extractWithGemini } from "../../supabase/functions/extract-document/gemini.ts";
+import { API_KEY_ENV, extractDocument } from "../../supabase/functions/extract-document/extract.ts";
 import {
   ExtractError,
   type TokenUsage,
@@ -14,6 +16,7 @@ import { normalizeDraft } from "../../supabase/functions/extract-document/normal
 import { PROMPT_VERSION } from "../../supabase/functions/extract-document/prompt.ts";
 import type { DocTypeHint, Draft } from "../../supabase/functions/extract-document/schema.ts";
 import { validateDraft } from "../../supabase/functions/extract-document/validate.ts";
+import { CACHE_DIR, type CachedCall, cacheKey, readCache, writeCache } from "./cache.ts";
 import {
   checkGroundTruth,
   type DocScore,
@@ -113,6 +116,8 @@ interface DocResult {
   usage: TokenUsage | null;
   latencyMs: number | null;
   error: string | null;
+  /** Answer came from tools/eval/out/cache instead of a new API call. */
+  fromCache: boolean;
 }
 
 async function pool<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -128,57 +133,124 @@ async function pool<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>)
   return results;
 }
 
-async function runCandidate(
-  candidate: Candidate,
+export interface RunnableCandidate {
+  candidate: Candidate;
+  apiKey: string;
+}
+
+/** Pairs each candidate with its provider's API key; candidates without one are skipped. */
+export function selectRunnable(
+  candidates: Candidate[],
+  getEnv: (name: string) => string | undefined,
+): { runnable: RunnableCandidate[]; skipped: string[] } {
+  const runnable: RunnableCandidate[] = [];
+  const skipped: string[] = [];
+  for (const candidate of candidates) {
+    const envName = API_KEY_ENV[candidate.provider];
+    const apiKey = getEnv(envName);
+    if (apiKey) runnable.push({ candidate, apiKey });
+    else skipped.push(`${candidate.label} (${envName} belum di-set)`);
+  }
+  return { runnable, skipped };
+}
+
+export interface RunDeps {
+  extract: typeof extractDocument;
+  cacheDir: string;
+  now: () => Date;
+}
+
+/** Fresh API answer, or null when the daily quota ran out (document not scored). */
+async function callModel(
+  rc: RunnableCandidate,
+  entry: DatasetEntry,
+  imageBytes: Uint8Array,
+  hint: DocTypeHint,
+  deps: RunDeps,
+  key: string,
+): Promise<CachedCall | "quota"> {
+  const started = performance.now();
+  try {
+    const res = await deps.extract(rc.candidate, {
+      apiKey: rc.apiKey,
+      imageBase64: encodeBase64(imageBytes),
+      mimeType: entry.mimeType,
+      docTypeHint: hint,
+      // Free tiers allow a few requests per minute; keep retrying with the API's suggested wait.
+      maxRetries: 6,
+    });
+    const call: CachedCall = {
+      raw: res.raw,
+      error: null,
+      usage: res.usage,
+      latencyMs: performance.now() - started,
+      createdAt: new Date().toISOString(),
+    };
+    await writeCache(deps.cacheDir, key, call);
+    return call;
+  } catch (e) {
+    if (e instanceof ExtractError && e.kind === "quota") return "quota";
+    const error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
+    const call: CachedCall = {
+      raw: null,
+      error,
+      usage: null,
+      latencyMs: null,
+      createdAt: new Date().toISOString(),
+    };
+    // A broken answer is the model's result and is kept, so scores stay stable across runs.
+    // Network/HTTP errors are not kept: the next run tries that document again.
+    if (e instanceof ExtractError && e.kind === "output") {
+      await writeCache(deps.cacheDir, key, call);
+    }
+    return call;
+  }
+}
+
+export async function runCandidate(
+  rc: RunnableCandidate,
   entries: DatasetEntry[],
   opts: EvalOptions,
-  apiKey: string,
+  deps: RunDeps,
 ): Promise<{ result: CandidateResult; docs: DocResult[] }> {
+  const { candidate } = rc;
   let done = 0;
-  const docs = await pool(
+  let stopped: string | null = null;
+  const settled = await pool(
     entries,
     concurrencyFor(candidate, opts),
-    async (entry): Promise<DocResult> => {
+    async (entry): Promise<DocResult | null> => {
+      if (stopped) return null;
       const hint: DocTypeHint = opts.hint === "typed" ? entry.truth.doc_type : "auto";
-      const imageBase64 = encodeBase64(await Deno.readFile(entry.imagePath));
-      const started = performance.now();
-      let draft: Draft | null = null;
-      let usage: TokenUsage | null = null;
-      let error: string | null = null;
-      try {
-        const res = await extractWithGemini({
-          apiKey,
-          model: candidate.model,
-          level: candidate.level,
-          imageBase64,
-          mimeType: entry.mimeType,
-          docTypeHint: hint,
-          // Free-tier keys allow ~5 requests/minute; keep retrying with the API's suggested wait.
-          maxRetries: 6,
-        });
-        draft = normalizeDraft(res.raw);
-        usage = res.usage;
-      } catch (e) {
-        error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
+      const imageBytes = await Deno.readFile(entry.imagePath);
+      const key = await cacheKey(imageBytes, candidate, hint);
+      const cached = opts.fresh ? null : await readCache(deps.cacheDir, key);
+      const call = cached ?? await callModel(rc, entry, imageBytes, hint, deps, key);
+      if (call === "quota") {
+        stopped ??= "kuota harian habis";
+        console.error(`  [${candidate.label}] ${entry.id}: kuota harian habis, berhenti`);
+        return null;
       }
-      const latencyMs = error ? null : performance.now() - started;
-      const warnings = draft ? validateDraft(draft, { now: new Date() }) : [];
+
+      const draft = call.raw !== null ? normalizeDraft(call.raw) : null;
+      const warnings = draft ? validateDraft(draft, { now: deps.now() }) : [];
       done++;
-      console.error(
-        `  [${candidate.label}] ${done}/${entries.length} ${entry.id}${error ? " ✗" : ""}`,
-      );
+      const mark = cached ? " (cache)" : call.error ? " ✗" : "";
+      console.error(`  [${candidate.label}] ${done}/${entries.length} ${entry.id}${mark}`);
       return {
         id: entry.id,
         doc_type: entry.truth.doc_type,
         draft,
         warnings,
         score: scoreDocument(draft, entry.truth, warnings),
-        usage,
-        latencyMs,
-        error,
+        usage: call.usage,
+        latencyMs: call.latencyMs,
+        error: call.error,
+        fromCache: cached !== null,
       };
     },
   );
+  const docs = settled.filter((d): d is DocResult => d !== null);
 
   const ok = docs.filter((d) => d.usage !== null);
   const avg = (f: (u: TokenUsage) => number) =>
@@ -195,7 +267,7 @@ async function runCandidate(
     );
   }
 
-  const latencies = ok.map((d) => d.latencyMs!);
+  const latencies = ok.map((d) => d.latencyMs).filter((ms): ms is number => ms !== null);
   return {
     docs,
     result: {
@@ -213,7 +285,7 @@ async function runCandidate(
       latencyMs: { p50: percentile(latencies, 50), p95: percentile(latencies, 95) },
       planned: entries.length,
       completed: docs.length,
-      stopped: null,
+      stopped,
     },
   };
 }
@@ -231,10 +303,12 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!apiKey) {
+  const { runnable, skipped } = selectRunnable(opts.candidates, (name) => Deno.env.get(name));
+  for (const s of skipped) console.error(`! Dilewati: ${s}`);
+  if (runnable.length === 0) {
     console.error(
-      "GEMINI_API_KEY belum di-set. Jalankan: export GEMINI_API_KEY=... (jangan simpan di file)",
+      "Tidak ada kandidat yang bisa dijalankan. Set GEMINI_API_KEY dan/atau GROQ_API_KEY " +
+        "(jangan simpan di file).",
     );
     return 2;
   }
@@ -261,11 +335,12 @@ async function main(): Promise<number> {
 
   const results: CandidateResult[] = [];
   const allDocs: Record<string, DocResult[]> = {};
-  for (const candidate of opts.candidates) {
-    console.error(`Menjalankan ${candidate.label} pada ${entries.length} dokumen…`);
-    const { result, docs } = await runCandidate(candidate, entries, opts, apiKey);
+  const deps: RunDeps = { extract: extractDocument, cacheDir: CACHE_DIR, now: () => new Date() };
+  for (const rc of runnable) {
+    console.error(`Menjalankan ${rc.candidate.label} pada ${entries.length} dokumen…`);
+    const { result, docs } = await runCandidate(rc, entries, opts, deps);
     results.push(result);
-    allDocs[candidate.label] = docs;
+    allDocs[rc.candidate.label] = docs;
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -274,7 +349,7 @@ async function main(): Promise<number> {
     promptVersion: PROMPT_VERSION,
     hint: opts.hint,
     documents: entries.length,
-    skipped: [],
+    skipped,
   });
   const outDir = `tools/eval/out/${stamp}`;
   await Deno.mkdir(outDir, { recursive: true });

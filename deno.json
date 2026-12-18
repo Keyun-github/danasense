@@ -1,7 +1,7 @@
 {
   "tasks": {
     "test": "deno test --allow-read --allow-write supabase/functions tools/eval",
-    "eval": "deno run --allow-read=tools/eval --allow-write=tools/eval/out --allow-env=GEMINI_API_KEY --allow-net=generativelanguage.googleapis.com tools/eval/run_eval.ts",
+    "eval": "deno run --allow-read=tools/eval --allow-write=tools/eval/out --allow-env=GEMINI_API_KEY,GROQ_API_KEY --allow-net=generativelanguage.googleapis.com,api.groq.com tools/eval/run_eval.ts",
     "check": "deno check supabase/functions tools/eval"
   },
   "imports": {
