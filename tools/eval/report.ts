@@ -1,6 +1,11 @@
 // Argument parsing, cost estimation and the Markdown report. Pure functions.
 
-import type { TokenUsage } from "../../supabase/functions/extract-document/provider.ts";
+import {
+  type ModelSpec,
+  parseModelSpec,
+  type Provider,
+  type TokenUsage,
+} from "../../supabase/functions/extract-document/provider.ts";
 import { meetsTargets, type Summary, TARGETS } from "./metrics.ts";
 
 /**
@@ -12,52 +17,60 @@ export const PRICES: Record<string, { input: number; output: number }> = {
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
   "gemini-4-neon": { input: 3, output: 15 },
   "gemini-4-carbon": { input: 4, output: 20 },
+  // Groq paid price, https://console.groq.com/docs/model/qwen/qwen3.8-27b (checked 2026-12-18).
+  // The free tier costs nothing; this only shows what a paid plan would cost.
+  "qwen/qwen3.8-27b": { input: 0.8, output: 4 },
 };
 
-/** Flash-class vs Flash-Lite-class, both at their cheapest thinking level. */
-export const DEFAULT_CANDIDATES = "gemini-helium:minimal,gemini-3.5-flash-lite:minimal";
+/** Both free: Gemini Flash-Lite vs Groq Qwen (instruct mode). */
+export const DEFAULT_CANDIDATES = "gemini-3.5-flash-lite:minimal,groq/qwen/qwen3.8-27b:none";
 
-const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh"];
+/** Parallel calls per candidate. Groq's free tier allows ~8K tokens/minute (~2 documents). */
+export const DEFAULT_CONCURRENCY: Record<Provider, number> = { gemini: 3, groq: 1 };
 
-export interface Candidate {
-  model: string;
-  level?: string;
-  label: string;
-}
+export type Candidate = ModelSpec;
 
 export interface EvalOptions {
   candidates: Candidate[];
   hint: "auto" | "typed";
   limit: number | null;
-  concurrency: number;
+  /** null = DEFAULT_CONCURRENCY of each candidate's provider. */
+  concurrency: number | null;
   includeUnverified: boolean;
   dataset: string;
   only: string | null;
+  /** Ignore cached results and call the API again for every document. */
+  fresh: boolean;
   help: boolean;
 }
 
 export const USAGE = `Pemakaian: deno task eval -- [opsi]
 
-  --models <daftar>        model[:thinking_level] dipisah koma
+  --models <daftar>        [provider/]model[:level] dipisah koma
                            (default ${DEFAULT_CANDIDATES})
+                           Gemini: gemini-3.5-flash-lite:minimal (level minimal|low|medium|high|xhigh)
+                           Groq:   groq/qwen/qwen3.8-27b:none (level none|low|medium|high|default)
   --hint auto|typed        auto = model menebak jenis dokumen (default);
                            typed = pakai doc_type dari ground truth sebagai hint
   --only <doc_type>        hanya receipt | bca_transfer | qris_payment
   --limit <n>              hanya n dokumen pertama
-  --concurrency <n>        panggilan paralel per model (default 3)
+  --concurrency <n>        panggilan paralel per model (default Gemini 3, Groq 1)
+  --fresh                  abaikan cache, panggil ulang semua dokumen
   --include-unverified     ikutkan ground truth yang belum diperiksa (verified=false)
   --dataset <folder>       default tools/eval/dataset
 
-Butuh GEMINI_API_KEY di environment (jangan ditulis ke file).`;
+Hasil per dokumen disimpan di tools/eval/out/cache. Kalau kuota harian habis, jalankan
+perintah yang sama besok: dokumen yang sudah selesai tidak dipanggil ulang.
+
+Butuh GEMINI_API_KEY dan/atau GROQ_API_KEY di environment (jangan ditulis ke file).
+Kandidat yang key-nya tidak ada dilewati.`;
 
 export function parseCandidates(spec: string): Candidate[] {
-  return spec.split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
-    const [model, level] = s.split(":");
-    if (level !== undefined && !THINKING_LEVELS.includes(level)) {
-      throw new Error(`thinking_level tidak dikenal: ${level}`);
-    }
-    return { model, level, label: s };
-  });
+  return spec.split(",").map((s) => s.trim()).filter(Boolean).map(parseModelSpec);
+}
+
+export function concurrencyFor(candidate: Candidate, opts: EvalOptions): number {
+  return opts.concurrency ?? DEFAULT_CONCURRENCY[candidate.provider];
 }
 
 export function parseArgs(args: string[]): EvalOptions {
@@ -65,10 +78,11 @@ export function parseArgs(args: string[]): EvalOptions {
     candidates: parseCandidates(DEFAULT_CANDIDATES),
     hint: "auto",
     limit: null,
-    concurrency: 3,
+    concurrency: null,
     includeUnverified: false,
     dataset: "tools/eval/dataset",
     only: null,
+    fresh: false,
     help: false,
   };
   const value = (i: number, flag: string) => {
@@ -110,6 +124,9 @@ export function parseArgs(args: string[]): EvalOptions {
       case "--include-unverified":
         opts.includeUnverified = true;
         break;
+      case "--fresh":
+        opts.fresh = true;
+        break;
       case "--dataset":
         opts.dataset = value(i++, flag);
         break;
@@ -148,7 +165,17 @@ export interface CandidateResult {
   byDocType: Record<string, Summary>;
   usage: { avgInput: number; avgOutput: number; avgThought: number; avgCostUsd: number | null };
   latencyMs: { p50: number | null; p95: number | null };
+  /** Documents this run should cover. */
+  planned: number;
+  /** Documents scored (fresh or cached); less than planned when the run stopped early. */
+  completed: number;
+  /** Why the candidate stopped early (e.g. daily quota), or null. */
+  stopped: string | null;
 }
+
+/** ⏳ until every planned document is scored, so a partial run is never read as pass/fail. */
+const verdict = (r: CandidateResult) =>
+  r.completed < r.planned ? "⏳" : meetsTargets(r.overall) ? "✅" : "❌";
 
 const pct = (r: number | null) => (r === null ? "–" : `${(r * 100).toFixed(1)}%`);
 const frac = (f: { correct: number; total: number; rate: number | null }) =>
@@ -156,7 +183,14 @@ const frac = (f: { correct: number; total: number; rate: number | null }) =>
 
 export function formatReport(
   results: CandidateResult[],
-  meta: { date: string; promptVersion: string; hint: string; documents: number },
+  meta: {
+    date: string;
+    promptVersion: string;
+    hint: string;
+    documents: number;
+    /** Candidates not run, with the reason (e.g. missing API key). */
+    skipped: string[];
+  },
 ): string {
   const lines: string[] = [];
   lines.push(`## Eval ${meta.date}`);
@@ -167,7 +201,7 @@ export function formatReport(
   );
   lines.push("");
   lines.push(
-    "| Model | D7 | Total | F1 item (P / R) | Lolos cek total | Jenis dok | Tanggal | Merchant | No. ref | Error | Token in/out/thought | Biaya/scan | Latensi p50 / p95 |",
+    "| Model | D7 | Total | F1 item (P / R) | Lolos cek total | Jenis dok | Tanggal | Merchant | No. ref | Error | Token in/out/thought | Biaya/scan (jika berbayar) | Latensi p50 / p95 |",
   );
   lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const r of results) {
@@ -178,9 +212,7 @@ export function formatReport(
     const cost = r.usage.avgCostUsd === null ? "?" : `$${r.usage.avgCostUsd.toFixed(4)}`;
     const lat = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
     lines.push(
-      `| \`${r.candidate.label}\` | ${meetsTargets(s) ? "✅" : "❌"} | ${
-        frac(s.total)
-      } | ${items} | ` +
+      `| \`${r.candidate.label}\` | ${verdict(r)} | ${frac(s.total)} | ${items} | ` +
         `${frac(s.total_validation)} | ${frac(s.doc_type)} | ${frac(s.occurred_at)} | ` +
         `${frac(s.merchant)} | ${frac(s.reference_no)} | ${s.errors} | ` +
         `${Math.round(r.usage.avgInput)} / ${Math.round(r.usage.avgOutput)} / ${
@@ -200,6 +232,23 @@ export function formatReport(
         types.map((t) => (r.byDocType[t] ? frac(r.byDocType[t].total) : "–")).join(" | ")
       } |`,
     );
+  }
+
+  const incomplete = results.filter((r) => r.completed < r.planned);
+  if (incomplete.length) {
+    lines.push("");
+    for (const r of incomplete) {
+      lines.push(
+        `- \`${r.candidate.label}\`: ${r.completed} dari ${r.planned} dokumen selesai` +
+          (r.stopped ? ` (${r.stopped})` : "") +
+          ". Jalankan perintah yang sama besok untuk melanjutkan; dokumen yang sudah selesai " +
+          "tidak dipanggil ulang.",
+      );
+    }
+  }
+  if (meta.skipped.length) {
+    lines.push("");
+    lines.push(`Dilewati: ${meta.skipped.join("; ")}`);
   }
   return lines.join("\n") + "\n";
 }

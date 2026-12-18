@@ -24,6 +24,7 @@ import {
 import {
   type Candidate,
   type CandidateResult,
+  concurrencyFor,
   costUsd,
   type EvalOptions,
   formatReport,
@@ -134,46 +135,50 @@ async function runCandidate(
   apiKey: string,
 ): Promise<{ result: CandidateResult; docs: DocResult[] }> {
   let done = 0;
-  const docs = await pool(entries, opts.concurrency, async (entry): Promise<DocResult> => {
-    const hint: DocTypeHint = opts.hint === "typed" ? entry.truth.doc_type : "auto";
-    const imageBase64 = encodeBase64(await Deno.readFile(entry.imagePath));
-    const started = performance.now();
-    let draft: Draft | null = null;
-    let usage: TokenUsage | null = null;
-    let error: string | null = null;
-    try {
-      const res = await extractWithGemini({
-        apiKey,
-        model: candidate.model,
-        level: candidate.level,
-        imageBase64,
-        mimeType: entry.mimeType,
-        docTypeHint: hint,
-        // Free-tier keys allow ~5 requests/minute; keep retrying with the API's suggested wait.
-        maxRetries: 6,
-      });
-      draft = normalizeDraft(res.raw);
-      usage = res.usage;
-    } catch (e) {
-      error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
-    }
-    const latencyMs = error ? null : performance.now() - started;
-    const warnings = draft ? validateDraft(draft, { now: new Date() }) : [];
-    done++;
-    console.error(
-      `  [${candidate.label}] ${done}/${entries.length} ${entry.id}${error ? " ✗" : ""}`,
-    );
-    return {
-      id: entry.id,
-      doc_type: entry.truth.doc_type,
-      draft,
-      warnings,
-      score: scoreDocument(draft, entry.truth, warnings),
-      usage,
-      latencyMs,
-      error,
-    };
-  });
+  const docs = await pool(
+    entries,
+    concurrencyFor(candidate, opts),
+    async (entry): Promise<DocResult> => {
+      const hint: DocTypeHint = opts.hint === "typed" ? entry.truth.doc_type : "auto";
+      const imageBase64 = encodeBase64(await Deno.readFile(entry.imagePath));
+      const started = performance.now();
+      let draft: Draft | null = null;
+      let usage: TokenUsage | null = null;
+      let error: string | null = null;
+      try {
+        const res = await extractWithGemini({
+          apiKey,
+          model: candidate.model,
+          level: candidate.level,
+          imageBase64,
+          mimeType: entry.mimeType,
+          docTypeHint: hint,
+          // Free-tier keys allow ~5 requests/minute; keep retrying with the API's suggested wait.
+          maxRetries: 6,
+        });
+        draft = normalizeDraft(res.raw);
+        usage = res.usage;
+      } catch (e) {
+        error = e instanceof ExtractError ? e.message : `Unexpected: ${(e as Error).message}`;
+      }
+      const latencyMs = error ? null : performance.now() - started;
+      const warnings = draft ? validateDraft(draft, { now: new Date() }) : [];
+      done++;
+      console.error(
+        `  [${candidate.label}] ${done}/${entries.length} ${entry.id}${error ? " ✗" : ""}`,
+      );
+      return {
+        id: entry.id,
+        doc_type: entry.truth.doc_type,
+        draft,
+        warnings,
+        score: scoreDocument(draft, entry.truth, warnings),
+        usage,
+        latencyMs,
+        error,
+      };
+    },
+  );
 
   const ok = docs.filter((d) => d.usage !== null);
   const avg = (f: (u: TokenUsage) => number) =>
@@ -206,6 +211,9 @@ async function runCandidate(
           : null,
       },
       latencyMs: { p50: percentile(latencies, 50), p95: percentile(latencies, 95) },
+      planned: entries.length,
+      completed: docs.length,
+      stopped: null,
     },
   };
 }
@@ -266,6 +274,7 @@ async function main(): Promise<number> {
     promptVersion: PROMPT_VERSION,
     hint: opts.hint,
     documents: entries.length,
+    skipped: [],
   });
   const outDir = `tools/eval/out/${stamp}`;
   await Deno.mkdir(outDir, { recursive: true });

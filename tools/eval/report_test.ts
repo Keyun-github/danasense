@@ -1,11 +1,28 @@
 import { assertAlmostEquals, assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
 import { summarize } from "./metrics.ts";
-import { costUsd, formatReport, parseArgs, parseCandidates, percentile } from "./report.ts";
+import {
+  concurrencyFor,
+  costUsd,
+  formatReport,
+  parseArgs,
+  parseCandidates,
+  percentile,
+} from "./report.ts";
 
-Deno.test("parseCandidates: model with optional thinking level", () => {
-  assertEquals(parseCandidates("gemini-helium:minimal, gemini-4-neon"), [
-    { model: "gemini-helium", level: "minimal", label: "gemini-helium:minimal" },
-    { model: "gemini-4-neon", level: undefined, label: "gemini-4-neon" },
+Deno.test("parseCandidates: provider prefixes and levels", () => {
+  assertEquals(parseCandidates("gemini-3.5-flash-lite:minimal, groq/qwen/qwen3.8-27b:none"), [
+    {
+      provider: "gemini",
+      model: "gemini-3.5-flash-lite",
+      level: "minimal",
+      label: "gemini-3.5-flash-lite:minimal",
+    },
+    {
+      provider: "groq",
+      model: "qwen/qwen3.8-27b",
+      level: "none",
+      label: "groq/qwen/qwen3.8-27b:none",
+    },
   ]);
   assertThrows(() => parseCandidates("gemini-helium:turbo"), Error, "turbo");
 });
@@ -13,8 +30,11 @@ Deno.test("parseCandidates: model with optional thinking level", () => {
 Deno.test("parseArgs: defaults and flags", () => {
   const d = parseArgs([]);
   assertEquals(d.hint, "auto");
-  assertEquals(d.candidates.map((c) => c.model), ["gemini-helium", "gemini-3.5-flash-lite"]);
+  assertEquals(d.candidates.map((c) => c.provider), ["gemini", "groq"]);
+  assertEquals(d.candidates.map((c) => c.model), ["gemini-3.5-flash-lite", "qwen/qwen3.8-27b"]);
   assertEquals(d.includeUnverified, false);
+  assertEquals(d.fresh, false);
+  assertEquals(d.concurrency, null);
 
   const o = parseArgs([
     "--models",
@@ -26,12 +46,21 @@ Deno.test("parseArgs: defaults and flags", () => {
     "--only",
     "receipt",
     "--include-unverified",
+    "--fresh",
   ]);
   assertEquals(o.candidates[0].level, "low");
   assertEquals(o.hint, "typed");
   assertEquals(o.limit, 5);
   assertEquals(o.only, "receipt");
   assertEquals(o.includeUnverified, true);
+  assertEquals(o.fresh, true);
+});
+
+Deno.test("concurrencyFor: provider default unless overridden", () => {
+  const d = parseArgs([]);
+  assertEquals(d.candidates.map((c) => concurrencyFor(c, d)), [3, 1]);
+  const o = parseArgs(["--concurrency", "2"]);
+  assertEquals(o.candidates.map((c) => concurrencyFor(c, o)), [2, 2]);
 });
 
 Deno.test("parseArgs: ignores the -- separator that deno task passes through", () => {
@@ -54,6 +83,11 @@ Deno.test("costUsd: thought tokens are billed as output", () => {
   assertEquals(costUsd("some-new-model", usage), null);
 });
 
+Deno.test("costUsd: Groq Qwen priced", () => {
+  const usage = { input: 1_000_000, output: 0, thought: 0, cached: 0 };
+  assertAlmostEquals(costUsd("qwen/qwen3.8-27b", usage)!, 0.8);
+});
+
 Deno.test("percentile", () => {
   assertEquals(percentile([], 50), null);
   assertEquals(percentile([3, 1, 2, 4], 50), 2);
@@ -73,6 +107,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
   const md = formatReport(
     [{
       candidate: {
+        provider: "gemini",
         model: "gemini-helium",
         level: "minimal",
         label: "gemini-helium:minimal",
@@ -81,10 +116,61 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
       byDocType: { receipt: overall },
       usage: { avgInput: 1500, avgOutput: 400, avgThought: 0, avgCostUsd: 0.00525 },
       latencyMs: { p50: 2100, p95: 4000 },
+      planned: 1,
+      completed: 1,
+      stopped: null,
     }],
-    { date: "2026-12-19 10:00 UTC", promptVersion: "v1", hint: "auto", documents: 1 },
+    {
+      date: "2026-12-19 10:00 UTC",
+      promptVersion: "v1",
+      hint: "auto",
+      documents: 1,
+      skipped: [],
+    },
   );
   assertStringIncludes(md, "| `gemini-helium:minimal` | ✅ | 100.0% (1/1) |");
   assertStringIncludes(md, "$0.0053");
   assertStringIncludes(md, "| Model | receipt |");
+});
+
+Deno.test("formatReport marks incomplete runs and explains how to resume", () => {
+  const overall = summarize([{
+    doc_type: true,
+    total: true,
+    occurred_at: true,
+    merchant: true,
+    reference_no: true,
+    items: null,
+    total_validation_passed: null,
+  }]);
+  const md = formatReport(
+    [{
+      candidate: {
+        provider: "gemini",
+        model: "gemini-3.5-flash-lite",
+        level: "minimal",
+        label: "gemini-3.5-flash-lite:minimal",
+      },
+      overall,
+      byDocType: { qris_payment: overall },
+      usage: { avgInput: 1500, avgOutput: 400, avgThought: 0, avgCostUsd: null },
+      latencyMs: { p50: 2100, p95: 4000 },
+      planned: 3,
+      completed: 1,
+      stopped: "kuota harian habis",
+    }],
+    {
+      date: "2026-12-19 10:00 UTC",
+      promptVersion: "v1",
+      hint: "auto",
+      documents: 3,
+      skipped: ["groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)"],
+    },
+  );
+  const row = md.split("\n").find((l) => l.startsWith("| `gemini-3.5-flash-lite:minimal` | "))!;
+  assertStringIncludes(row, "| ⏳ |");
+  assertEquals(row.includes("✅") || row.includes("❌"), false);
+  assertStringIncludes(md, "1 dari 3 dokumen selesai (kuota harian habis)");
+  assertStringIncludes(md, "Jalankan perintah yang sama besok");
+  assertStringIncludes(md, "Dilewati: groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)");
 });
