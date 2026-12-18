@@ -15,3 +15,6 @@ key.properties
 
 # Kotlin compiler session state
 .kotlin/
+
+# Shared debug key (see app/build.gradle.kts). Release keys stay ignored.
+!/keystores/debug.keystore

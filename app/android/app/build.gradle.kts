@@ -14,6 +14,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Shared debug key, committed on purpose so the SHA-1 registered in the
+    // Google Cloud "Android" OAuth client is the same on every machine:
+    // 45:DB:5D:25:B8:D4:BA:24:6C:2E:25:F8:0D:41:14:CA:B6:26:71:CD
+    // Debug only. The release key (Phase 6) must never be committed.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystores/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.danasense.app"

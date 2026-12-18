@@ -25,14 +25,9 @@ Buka <https://console.cloud.google.com/>.
    - Simpan **Client ID** dan **Client secret**.
 5. Buat juga **OAuth client** jenis **Android**:
    - Package name: `com.danasense.app`
-   - SHA-1: sidik jari keystore yang dipakai untuk build. Untuk build debug di komputer Anda:
+   - SHA-1: `45:DB:5D:25:B8:D4:BA:24:6C:2E:25:F8:0D:41:14:CA:B6:26:71:CD`
 
-     ```bash
-     keytool -list -v -alias androiddebugkey -storepass android -keypass android \
-       -keystore ~/.android/debug.keystore
-     ```
-
-     (Windows: `%USERPROFILE%\.android\debug.keystore`.) Salin baris `SHA1:`.
+     Ini sidik jari kunci debug bersama di `app/android/keystores/debug.keystore`. Semua build debug memakai kunci ini, baik di komputer mana pun maupun di Claude Code, jadi SHA-1-nya selalu sama.
    - Client ini tidak perlu dimasukkan ke mana pun. Google hanya mencocokkan package name + SHA-1 aplikasi.
    - Nanti saat rilis (Fase 6), tambahkan satu client Android lagi dengan SHA-1 keystore rilis.
 
