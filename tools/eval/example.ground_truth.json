@@ -1,0 +1,13 @@
+{
+  "doc_type": "receipt",
+  "merchant_or_party": "Contoh Kopi",
+  "occurred_at": "2026-12-18T17:38",
+  "total": 61050,
+  "reference_no": "INV-0001",
+  "items": [
+    { "name": "Es Kopi Susu + Extra Shot", "amount": 30000 },
+    { "name": "Croissant", "amount": 25000 }
+  ],
+  "verified": false,
+  "notes": "Contoh fiktif. Diskon 0, PB1 10% = 5500, service 550 (ada di struk, tidak masuk items)."
+}

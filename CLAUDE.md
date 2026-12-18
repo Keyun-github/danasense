@@ -21,14 +21,19 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Proyek Supabase | `danasense` (ref `garqbvufnqrkafldkpde`), region Singapore |
 | — | applicationId / bundle id | `com.danasense.app`, nama tampilan "DanaSense" |
 | — | Alur git | Commit langsung ke branch `development` |
+| D7 | Target akurasi sebelum UI scan | Total benar ≥ 98% dokumen, F1 item (nama + amount) ≥ 90% |
+| — | Ground truth dataset eval | Claude membuat draf JSON dari gambar, user memeriksa dan mengoreksi |
+| — | `GEMINI_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
 
-D1, D2, D3, D5, D6, D7, D8 belum dijawab.
+D1, D2, D3, D5, D6, D8 belum dijawab.
 
 ## Struktur
 
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint).
+- `supabase/functions/extract-document/` — schema, prompt, normalisasi, validasi, klien Gemini (Deno). Dipakai bersama oleh Edge Function dan eval.
+- `tools/eval/` — evaluasi akurasi Gemini (`dataset/` di-.gitignore: data pribadi).
 - `docs/` — panduan setup.
 
 ## Perintah
@@ -45,6 +50,12 @@ flutter run --dart-define-from-file=env/dev.json   # salin env/example.json -> e
 supabase db start          # menerapkan migrasi
 supabase test db           # menjalankan tes pgTAP
 supabase db reset          # ulang dari nol
+```
+
+```bash
+# Deno (Edge Function + eval), dari root repo
+deno task test             # tes unit TypeScript
+deno task eval -- --help   # evaluasi Gemini (butuh GEMINI_API_KEY di env)
 ```
 
 Migrasi ke cloud: versi file migrasi lokal harus sama dengan versi yang tercatat di proyek cloud (`supabase migration list`).

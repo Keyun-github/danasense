@@ -16,3 +16,6 @@ tools/eval/dataset/
 # Built app packages
 *.apk
 *.aab
+
+# Eval run outputs contain extracted personal data — never commit
+tools/eval/out/
