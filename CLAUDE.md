@@ -10,8 +10,8 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 4. Semua perubahan skema lewat **file migrasi baru** di `supabase/migrations/`. Jangan mengubah migrasi yang sudah diterapkan.
 5. Uang selalu `int` (Dart) / `bigint` (Postgres) dalam rupiah. Jangan pakai `double`.
 6. Teks UI dalam Bahasa Indonesia. Kode, nama variabel, dan komentar boleh dalam Bahasa Inggris.
-7. Kalau dokumentasi library/API berbeda dari PLAN.md (nama model Gemini, field schema, versi paket), ikuti dokumentasi terbaru dan laporkan perbedaannya ke user.
-8. Rahasia (`GEMINI_API_KEY`, service role key) hanya di Supabase secrets. Tidak boleh ada di aplikasi, repo, atau log. Aplikasi hanya memakai publishable key.
+7. Kalau dokumentasi library/API berbeda dari PLAN.md (nama model Gemini/Groq, field schema, versi paket), ikuti dokumentasi terbaru dan laporkan perbedaannya ke user.
+8. Rahasia (`GEMINI_API_KEY`, `GROQ_API_KEY`, service role key) hanya di Supabase secrets. Tidak boleh ada di aplikasi, repo, atau log. Aplikasi hanya memakai publishable key.
 
 ## Keputusan yang sudah dijawab user
 
@@ -23,7 +23,9 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Alur git | Commit langsung ke branch `development` |
 | D7 | Target akurasi sebelum UI scan | Total benar ≥ 98% dokumen, F1 item (nama + amount) ≥ 90% |
 | — | Ground truth dataset eval | Claude membuat draf JSON dari gambar, user memeriksa dan mengoreksi |
-| — | `GEMINI_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
+| — | `GEMINI_API_KEY` / `GROQ_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
+| — | Pembaca dokumen (mengganti PLAN.md §2, 2026-12-18) | Model gratis: Gemini Flash-Lite (`gemini-3.5-flash-lite`) dan Groq Qwen 3.8 27B (`groq/qwen/qwen3.8-27b`) dibandingkan lewat eval; yang lolos D7 dipakai. Dipilih lewat secret `EXTRACT_MODEL` (format `[provider/]model[:level]`) |
+| — | Tier API (2026-12-18) | Tier gratis (Gemini & Groq). Data tier gratis Gemini dipakai Google untuk meningkatkan produk; Groq menyatakan tidak melatih model dengan data API. Lihat `docs/superpowers/specs/2026-12-18-free-ai-providers-design.md` |
 
 D1, D2, D3, D5, D6, D8 belum dijawab.
 
@@ -32,8 +34,8 @@ D1, D2, D3, D5, D6, D8 belum dijawab.
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint).
-- `supabase/functions/extract-document/` — schema, prompt, normalisasi, validasi, klien Gemini (Deno). Dipakai bersama oleh Edge Function dan eval.
-- `tools/eval/` — evaluasi akurasi Gemini (`dataset/` di-.gitignore: data pribadi).
+- `supabase/functions/extract-document/` — schema, prompt, normalisasi, validasi, klien Gemini dan Groq (Deno). Dipakai bersama oleh Edge Function dan eval.
+- `tools/eval/` — evaluasi akurasi model AI (`dataset/` dan `out/` di-.gitignore: data pribadi).
 - `docs/` — panduan setup.
 
 ## Perintah
@@ -55,7 +57,7 @@ supabase db reset          # ulang dari nol
 ```bash
 # Deno (Edge Function + eval), dari root repo
 deno task test             # tes unit TypeScript
-deno task eval -- --help   # evaluasi Gemini (butuh GEMINI_API_KEY di env)
+deno task eval -- --help   # evaluasi model (butuh GEMINI_API_KEY dan/atau GROQ_API_KEY di env)
 ```
 
 Migrasi ke cloud: versi file migrasi lokal harus sama dengan versi yang tercatat di proyek cloud (`supabase migration list`).

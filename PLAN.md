@@ -24,7 +24,7 @@ Prinsip utama: **AI hanya mengisi draf.** Tidak ada transaksi tersimpan sebelum 
 | --- | --- |
 | Pengguna | Pribadi, 1 orang |
 | Platform | Flutter. Rilis **Android dulu**; iOS menyusul (belum ada akun Apple Developer). Kode harus tetap kompatibel iOS. |
-| Pembaca dokumen | Cloud AI **Gemini** (model kelas Flash), dipanggil **hanya** dari Supabase Edge Function |
+| Pembaca dokumen | Cloud AI **gratis**: Gemini Flash-Lite atau Groq Qwen 3.8 27B, dipilih lewat eval Fase 2; dipanggil **hanya** dari Supabase Edge Function (diubah 2026-12-18; sebelumnya Gemini kelas Flash) |
 | Backend | **Supabase**: Auth, Postgres + RLS, Edge Functions |
 | Penyimpanan | Cloud dengan login akun, sinkron antar perangkat |
 | Detail struk | **Per item**; satu struk bisa dipecah ke beberapa kategori (split) |
@@ -74,12 +74,13 @@ Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ke
 - Postgres dengan migrasi di `supabase/migrations/`
 - RLS di **semua** tabel
 - Edge Function TypeScript/Deno: `supabase/functions/extract-document/`
-- Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.6-flash`, harus bisa diganti tanpa ubah kode)
+- Secrets: `GEMINI_API_KEY`, `GROQ_API_KEY`, `EXTRACT_MODEL` (format `[provider/]model[:level]`, default `gemini-3.5-flash-lite:minimal`, harus bisa diganti tanpa ubah kode). (diubah 2026-12-18; sebelumnya `GEMINI_MODEL`)
 
 **AI**
 
-- Gemini API (REST `generateContent`) dengan structured output (`responseMimeType: "application/json"` + JSON schema). **Cek dokumentasi Gemini terbaru** untuk nama field schema dan nama model yang berlaku saat implementasi.
-- Gunakan **tier berbayar** (data tier gratis dipakai Google untuk meningkatkan produk).
+- Gemini API (REST Interactions API) dengan structured output (`response_format` + JSON schema). **Cek dokumentasi Gemini terbaru** untuk nama field schema dan nama model yang berlaku saat implementasi.
+- Groq API (chat completions, OpenAI-compatible) dengan `response_format: json_schema` mode `strict` untuk `qwen/qwen3.8-27b`. **Cek dokumentasi Groq terbaru.**
+- Pakai **tier gratis** (diubah 2026-12-18; sebelumnya tier berbayar). Konsekuensi: data tier gratis Gemini dipakai Google untuk meningkatkan produk; Groq menyatakan tidak menyimpan data inferensi secara default dan tidak melatih model dengan data API.
 
 ## 5. Struktur proyek
 
@@ -113,7 +114,7 @@ finance_app/
 │   │       └── validate.ts
 │   └── tests/                     # tes RLS (SQL / pgTAP)
 └── tools/
-    └── eval/                      # skrip evaluasi akurasi Gemini (Deno atau Python)
+    └── eval/                      # skrip evaluasi akurasi model AI (Deno)
         ├── dataset/               # gambar uji + ground truth JSON (JANGAN di-commit ke repo publik)
         └── run_eval.ts
 ```
@@ -291,7 +292,7 @@ Header `Authorization: Bearer <access token user>`.
 1. Verifikasi JWT; ambil `user_id`.
 2. Rate limit sederhana (mis. 30 panggilan/hari/user, hitung dari tabel `extractions`).
 3. Cek `has_active_expense_category()`; jika false → `403 { "error": "NO_CATEGORY" }`.
-4. Panggil Gemini: gambar + prompt + JSON schema, `temperature: 0`.
+4. Panggil model sesuai `EXTRACT_MODEL` (Gemini atau Groq): gambar + prompt + JSON schema, `temperature: 0`. (diubah 2026-12-18)
 5. Normalisasi (`normalize.ts`):
    - Angka format Indonesia: `"25.000"` → 25000, `"25.000,00"` → 25000, `"Rp 1.250.000"` → 1250000.
    - Tanggal → ISO 8601, zona waktu `Asia/Jakarta` bila tidak ada zona.
@@ -300,7 +301,7 @@ Header `Authorization: Bearer <access token user>`.
 8. Kembalikan `{ extraction_id, draft, warnings }`.
 9. Jangan pernah me-log isi gambar atau base64.
 
-**Skema keluaran Gemini (target)**
+**Skema keluaran model (target)**
 
 ```json
 {
@@ -384,12 +385,12 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - [ ] Buat `CLAUDE.md` berisi aturan kerja singkat proyek ini.
 - **Selesai jika**: login berjalan di emulator Android; tes RLS membuktikan user B tidak bisa membaca/mengubah data user A.
 
-### Fase 2 — Data uji & evaluasi Gemini (sebelum UI scan)
+### Fase 2 — Data uji & evaluasi model AI (sebelum UI scan)
 - [ ] Tanya D7 (target akurasi) dan minta dataset dari user.
 - [ ] Format ground truth JSON per gambar di `tools/eval/dataset/`.
 - [ ] Implementasi `prompt.ts`, `schema.ts`, `normalize.ts`, `validate.ts` (bisa dipakai bersama oleh Edge Function dan skrip eval).
 - [ ] `run_eval.ts`: hitung akurasi per field (total, tanggal, merchant, reference_no), F1 item (nama + amount), % dokumen lolos validasi total.
-- [ ] Bandingkan minimal: model Flash vs Flash-Lite (dan Pro bila perlu).
+- [ ] Bandingkan minimal: Gemini Flash-Lite vs Groq Qwen 3.8 27B, keduanya tier gratis (Gemini Flash/Pro bila perlu). (diubah 2026-12-18)
 - **Selesai jika**: target D7 tercapai; hasil dan model terpilih dicatat di `tools/eval/RESULTS.md`.
 
 ### Fase 3 — Inti pencatatan manual
@@ -432,14 +433,14 @@ Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, fitur lai
 
 ## 12. Keamanan, privasi, biaya
 
-- `GEMINI_API_KEY` **hanya** di Supabase secrets. Tidak boleh ada di kode Flutter, repo, atau log.
+- `GEMINI_API_KEY` dan `GROQ_API_KEY` **hanya** di Supabase secrets. Tidak boleh ada di kode Flutter, repo, atau log.
 - Aplikasi hanya memakai anon/publishable key Supabase. Service role key tidak pernah masuk ke aplikasi.
 - RLS di semua tabel; views memakai `security_invoker = true`.
 - Gambar tidak disimpan di Storage maupun log.
 - Opsional (disarankan): kunci aplikasi dengan biometrik/PIN (`local_auth`).
 - Dataset uji berisi data pribadi: tambahkan `tools/eval/dataset/` ke `.gitignore`.
 - Paket Supabase Free: proyek dijeda setelah 1 minggu tidak aktif dan **tanpa backup otomatis** → sediakan ekspor CSV di aplikasi dan/atau skrip `pg_dump` terjadwal.
-- Perkiraan biaya AI: model Flash ±US$0,01–0,02 per scan (harga standar mulai 1 Jan 2027: US$1,50 input / US$7,50 output per 1 juta token). 100 scan/bulan ≈ US$1–2. Jumlah token per scan diukur saat Fase 2.
+- Biaya AI: tier gratis = Rp0, dibatasi kuota harian (diubah 2026-12-18). Gemini Flash-Lite ±500 permintaan/hari (sumber pihak ketiga; angka pasti di halaman rate-limit AI Studio); Groq Qwen 3.8 27B 100 permintaan/hari, 8K token/menit, 200K token/hari (±40–50 dokumen/hari). Pemakaian pribadi beberapa scan/hari masuk kuota. Jika suatu saat berbayar: Gemini Flash ±US$0,01–0,02 per scan (US$1,50 / US$7,50 per 1 juta token), Groq Qwen US$0,80 / US$4,00 per 1 juta token.
 
 ## 13. Aturan kerja untuk Claude Code
 
@@ -449,4 +450,4 @@ Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, fitur lai
 4. Semua perubahan skema lewat file migrasi baru; jangan ubah migrasi yang sudah diterapkan.
 5. Uang selalu `int`/`bigint` rupiah.
 6. Teks UI Bahasa Indonesia; kode, nama variabel, dan komentar boleh Bahasa Inggris.
-7. Bila dokumentasi library/API berbeda dari yang tertulis di sini (nama model Gemini, field schema, versi paket), ikuti dokumentasi terbaru dan catat perbedaannya ke user.
+7. Bila dokumentasi library/API berbeda dari yang tertulis di sini (nama model Gemini/Groq, field schema, versi paket), ikuti dokumentasi terbaru dan catat perbedaannya ke user.

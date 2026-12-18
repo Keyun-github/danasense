@@ -1,4 +1,4 @@
-# Hasil evaluasi Gemini
+# Hasil evaluasi model AI
 
 Target D7: total benar ≥ 98% dokumen, F1 item ≥ 90%.
 
@@ -8,15 +8,17 @@ Belum dijalankan: dataset uji belum tersedia (lihat [README.md](README.md)).
 
 ## Kandidat model
 
-Dari dokumentasi Gemini per 19 Desember 2026 (harga per 1 juta token, input / output):
+Per 18 Desember 2026. Semua dijalankan di tier gratis; harga berbayar hanya pembanding (per 1 juta
+token, input / output).
 
-| Kelas di PLAN.md | Model                   | Harga          | Catatan                                                  |
-| ---------------- | ----------------------- | -------------- | -------------------------------------------------------- |
-| Flash            | `gemini-helium`         | $1,50 / $7,50  | Pengganti yang direkomendasikan untuk `gemini-3.6-flash` |
-| Flash-Lite       | `gemini-3.5-flash-lite` | $0,30 / $2,50  | Disebut cocok untuk ekstraksi JSON terstruktur           |
-| Pro (bila perlu) | `gemini-4-neon`         | $3,00 / $15,00 | Pengganti `gemini-3.1-pro-preview`                       |
+| Model                   | Spec eval                       | Kuota gratis                                         | Harga berbayar | Catatan                                                 |
+| ----------------------- | ------------------------------- | ---------------------------------------------------- | -------------- | ------------------------------------------------------- |
+| Gemini Flash-Lite       | `gemini-3.5-flash-lite:minimal` | ±500 permintaan/hari (sumber pihak ketiga)           | $0,30 / $2,50  | Kandidat default; disebut cocok untuk ekstraksi JSON    |
+| Groq Qwen 3.8 27B       | `groq/qwen/qwen3.8-27b:none`    | 100 permintaan/hari, 8K token/menit, 200K token/hari | $0,80 / $4,00  | Kandidat default; model terbuka, status Preview di Groq |
+| Gemini Flash            | `gemini-helium:minimal`         | ±20 permintaan/hari                                  | $1,50 / $7,50  | Butuh ±4 hari untuk ±80 dokumen; pakai cache            |
+| Gemini Pro (bila perlu) | `gemini-4-neon:low`             | Tidak tersedia gratis                                | $3,00 / $15,00 | Hanya jika berbayar                                     |
 
 ## Model terpilih
 
-Belum ada. Diisi setelah eval: model, `thinking_level`, versi prompt, angka per metrik, token dan
-biaya rata-rata per scan.
+Belum ada. Diisi setelah eval: model + level (spec untuk `EXTRACT_MODEL`), versi prompt, angka per
+metrik, token rata-rata per scan, dan apakah kuota gratisnya cukup untuk pemakaian harian.

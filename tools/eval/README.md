@@ -1,7 +1,9 @@
-# Evaluasi akurasi Gemini (Fase 2)
+# Evaluasi akurasi model AI (Fase 2)
 
-Mengukur seberapa akurat Gemini membaca struk, bukti transfer BCA, dan bukti QRIS sebelum UI scan
-dibuat. Kode ekstraksinya (`schema.ts`, `prompt.ts`, `normalize.ts`, `validate.ts`, `gemini.ts`) ada
+Mengukur seberapa akurat model AI gratis membaca struk, bukti transfer BCA, dan bukti QRIS sebelum
+UI scan dibuat. Kandidat default: **Gemini Flash-Lite** (`gemini-3.5-flash-lite`) dan **Groq Qwen
+3.8 27B** (`groq/qwen/qwen3.8-27b`), keduanya tier gratis. Kode ekstraksinya (`schema.ts`,
+`prompt.ts`, `normalize.ts`, `validate.ts`, `provider.ts`, `gemini.ts`, `groq.ts`, `extract.ts`) ada
 di `supabase/functions/extract-document/` dan dipakai bersama oleh Edge Function (Fase 4) dan skrip
 ini.
 
@@ -44,20 +46,58 @@ hanya memakai file `verified: true`, kecuali dijalankan dengan `--include-unveri
 
 ## 3. Jalankan
 
-Butuh [Deno](https://deno.com) 2.x dan API key Gemini **tier berbayar** (data tier gratis dipakai
-Google untuk melatih model). Key hanya di environment shell, tidak ditulis ke file:
+Butuh [Deno](https://deno.com) 2.x dan minimal satu API key gratis:
+
+- **Gemini**: buat key di [Google AI Studio](https://aistudio.google.com/apikey).
+- **Groq**: daftar di [console.groq.com](https://console.groq.com), lalu menu **API Keys** → buat
+  key.
+
+Key hanya di environment shell, tidak ditulis ke file. Kandidat yang key-nya tidak di-set dilewati
+(dengan pesan), kandidat lain tetap jalan.
 
 ```bash
 read -s GEMINI_API_KEY && export GEMINI_API_KEY
-deno task eval
-deno task eval -- --models gemini-helium:minimal,gemini-helium:low,gemini-3.5-flash-lite:minimal
-deno task eval -- --models gemini-4-neon:low --only receipt
+read -s GROQ_API_KEY && export GROQ_API_KEY
+deno task eval                                  # Flash-Lite vs Qwen
+deno task eval -- --models groq/qwen/qwen3.8-27b:none,groq/qwen/qwen3.8-27b:low
+deno task eval -- --models gemini-helium:minimal --only receipt
 deno task eval -- --help
 ```
 
+Format model: `[provider/]model[:level]`. Tanpa awalan berarti Gemini.
+
+| Model                           | Level                                                       |
+| ------------------------------- | ----------------------------------------------------------- |
+| `gemini-3.5-flash-lite:minimal` | `minimal`, `low`, `medium`, `high`, `xhigh`                 |
+| `groq/qwen/qwen3.8-27b:none`    | `none` (tanpa thinking), `low`, `medium`, `high`, `default` |
+
+### Kuota gratis dan melanjutkan eval
+
+| Model                          | Kuota gratis (per Desember 2026)                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Gemini Flash-Lite              | ±500 permintaan/hari (sumber pihak ketiga; angka pasti di [rate limit AI Studio](https://aistudio.google.com/rate-limit)) |
+| Gemini Flash (`gemini-helium`) | ±20 permintaan/hari, 5/menit                                                                                              |
+| Groq Qwen 3.8 27B              | 100 permintaan/hari, 8K token/menit, 200K token/hari → ±40–50 dokumen/hari                                                |
+
+Jawaban model untuk setiap dokumen disimpan di `tools/eval/out/cache/` (tanpa gambar, tanpa key).
+Kalau kuota harian sebuah model habis, model itu berhenti, model lain tetap jalan, dan laporan
+menulis "X dari Y dokumen selesai" dengan kolom D7 ⏳. **Jalankan perintah yang sama besoknya**:
+dokumen yang sudah selesai diambil dari cache, hanya sisanya yang dipanggil. Kuota Gemini direset
+tengah malam waktu Pasifik (sekitar pukul 15.00 WIB).
+
+Cache otomatis tidak dipakai kalau gambar, model, level, hint, prompt, atau skema berubah. Kalau
+ground truth kamu koreksi, cukup jalankan ulang: skor dihitung ulang tanpa memanggil API. Pakai
+`--fresh` untuk memaksa semua dokumen dipanggil ulang.
+
+Jawaban rusak dari model (mis. JSON tidak valid) ikut disimpan dan dihitung salah. Error jaringan
+tidak disimpan, jadi dicoba lagi di run berikutnya.
+
 Setiap run menulis `tools/eval/out/<waktu>/summary.md` (ringkasan) dan `results.json` (draf per
-dokumen; berisi data pribadi, sudah di-`.gitignore`). Request dikirim dengan `store: false`, jadi
-Gemini tidak menyimpan gambarnya.
+dokumen). Keduanya berisi data pribadi dan sudah di-`.gitignore`.
+
+**Privasi:** data yang dikirim ke tier gratis Gemini dipakai Google untuk meningkatkan produknya
+(request tetap dikirim dengan `store: false`). Groq menyatakan tidak menyimpan data inferensi secara
+default dan tidak melatih model dengan data API.
 
 ## 4. Metrik
 
@@ -70,7 +110,7 @@ Gemini tidak menyimpan gambarnya.
 | Tanggal         | Menit yang sama (atau hari yang sama jika ground truth tanpa jam)                                                                                                          |
 | Merchant        | Sama, salah satu memuat yang lain, atau kemiripan ≥ 0,8                                                                                                                    |
 | No. ref         | Sama persis                                                                                                                                                                |
-| Biaya/scan      | Perkiraan dari token × harga per 1 juta token di `report.ts` (token thinking dihitung sebagai output)                                                                      |
+| Biaya/scan      | Perkiraan **jika berbayar**, dari token × harga per 1 juta token di `report.ts` (token thinking dihitung sebagai output). Di tier gratis biayanya Rp0                      |
 
 Panggilan API yang gagal dihitung salah untuk semua field. Jalankan ulang eval setiap kali
 `prompt.ts`, `schema.ts`, atau model berubah.
@@ -78,5 +118,5 @@ Panggilan API yang gagal dihitung salah untuk semua field. Jalankan ulang eval s
 ## Tes
 
 ```bash
-deno task test    # dari root repo; tidak memanggil Gemini
+deno task test    # dari root repo; tidak memanggil API apa pun
 ```
