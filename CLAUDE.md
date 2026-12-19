@@ -26,6 +26,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | `GEMINI_API_KEY` / `GROQ_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
 | — | Pembaca dokumen (mengganti PLAN.md §2, 2026-12-18) | Model gratis: Gemini Flash-Lite (`gemini-3.5-flash-lite`) dan Groq Qwen 3.8 27B (`groq/qwen/qwen3.8-27b`) dibandingkan lewat eval; yang lolos D7 dipakai. Dipilih lewat secret `EXTRACT_MODEL` (format `[provider/]model[:level]`) |
 | — | Tier API (2026-12-18) | Tier gratis (Gemini & Groq). Data tier gratis Gemini dipakai Google untuk meningkatkan produk; Groq menyatakan tidak melatih model dengan data API. Lihat `docs/superpowers/specs/2026-12-18-free-ai-providers-design.md` |
+| — | Temperature Groq Qwen (2026-12-19) | Tetap `0` untuk eval (hasil bisa diulang), walau kartu model Groq/Qwen menyarankan ±0,7 untuk mode tanpa berpikir. Ditinjau lagi kalau eval menunjukkan jawaban berulang atau terpotong |
 
 D1, D2, D3, D5, D6, D8 belum dijawab.
 
