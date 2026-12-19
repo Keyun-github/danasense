@@ -275,3 +275,151 @@ create trigger categories_archive_children
 revoke all on function public.categories_guard() from public, anon, authenticated;
 revoke all on function public.categories_guard_delete() from public, anon, authenticated;
 revoke all on function public.categories_archive_children() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Transaction integrity
+-- ---------------------------------------------------------------------------
+-- Row rules on transactions (immediate):
+--   DS303: a transfer amount is <= 0
+--   DS304: an update changes the transaction type
+-- Trigger names sort after Phase 1's *_check_owner, so owner errors (42501) win.
+create function public.transactions_check_rules()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.type = 'transfer' and new.total_amount <= 0 then
+    raise exception using errcode = 'DS303',
+      message = 'A transfer amount must be greater than zero';
+  end if;
+  if tg_op = 'UPDATE' and new.type <> old.type then
+    raise exception using errcode = 'DS304',
+      message = 'A transaction type cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger transactions_check_rules
+  before insert or update on public.transactions
+  for each row execute function public.transactions_check_rules();
+
+-- Row rules on transaction_lines (immediate):
+--   DS302: the parent is a transfer (transfers have no lines)
+--   DS203: the category type differs from the transaction type
+-- Runs as the caller: when the parent or category is invisible (RLS), nothing is
+-- raised here because transaction_lines_check_owner has already raised 42501.
+create function public.transaction_lines_check_rules()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_tx_type public.transaction_type;
+  v_cat_type public.transaction_type;
+begin
+  select t.type into v_tx_type
+    from public.transactions t where t.id = new.transaction_id;
+  if not found then
+    return new;
+  end if;
+
+  if v_tx_type = 'transfer' then
+    raise exception using errcode = 'DS302',
+      message = 'A transfer cannot have lines';
+  end if;
+
+  select c.type::text::public.transaction_type into v_cat_type
+    from public.categories c where c.id = new.category_id;
+  if found and v_cat_type <> v_tx_type then
+    raise exception using errcode = 'DS203',
+      message = 'The category type must match the transaction type';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger transaction_lines_check_rules
+  before insert or update on public.transaction_lines
+  for each row execute function public.transaction_lines_check_rules();
+
+-- Deferred total check (DS301 / DS302). Does nothing when the transaction no
+-- longer exists (e.g. deleted together with its lines).
+create function public.check_transaction_total(p_transaction_id uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_type public.transaction_type;
+  v_total bigint;
+  v_count bigint;
+  v_sum bigint;
+begin
+  select t.type, t.total_amount into v_type, v_total
+    from public.transactions t where t.id = p_transaction_id;
+  if not found then
+    return;
+  end if;
+
+  select count(*), coalesce(sum(l.amount), 0)::bigint into v_count, v_sum
+    from public.transaction_lines l where l.transaction_id = p_transaction_id;
+
+  if v_type = 'transfer' then
+    if v_count > 0 then
+      raise exception using errcode = 'DS302',
+        message = 'A transfer cannot have lines';
+    end if;
+  elsif v_count = 0 or v_sum <> v_total then
+    raise exception using errcode = 'DS301',
+      message = 'The line amounts must add up to the transaction total';
+  end if;
+end;
+$$;
+
+-- The wrappers run as definer so they may call the ungranted helper.
+create function public.transactions_check_lines_total()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.check_transaction_total(new.id);
+  return null;
+end;
+$$;
+
+create constraint trigger transactions_check_lines_total
+  after insert or update on public.transactions
+  deferrable initially deferred
+  for each row execute function public.transactions_check_lines_total();
+
+create function public.transaction_lines_check_total()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    perform public.check_transaction_total(old.transaction_id);
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    perform public.check_transaction_total(new.transaction_id);
+  end if;
+  return null;
+end;
+$$;
+
+create constraint trigger transaction_lines_check_total
+  after insert or update or delete on public.transaction_lines
+  deferrable initially deferred
+  for each row execute function public.transaction_lines_check_total();
+
+revoke all on function public.transactions_check_rules() from public, anon, authenticated;
+revoke all on function public.transaction_lines_check_rules() from public, anon, authenticated;
+revoke all on function public.check_transaction_total(uuid) from public, anon, authenticated;
+revoke all on function public.transactions_check_lines_total() from public, anon, authenticated;
+revoke all on function public.transaction_lines_check_total() from public, anon, authenticated;
