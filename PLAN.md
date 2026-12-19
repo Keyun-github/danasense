@@ -398,6 +398,7 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - [ ] Tanya D3 dan D5.
 - [ ] CRUD dompet, kategori (+ sub-kategori, arsip, template), gate kategori.
 - [ ] RPC `create_transaction_with_lines`; form manual pengeluaran/pemasukan dengan split; pindah dana; riwayat.
+- [ ] Isi setiap layar dibatasi lebar maksimum (±720 dp) dan diletakkan di tengah, supaya tetap rapi bila nanti dibuka di layar lebar (ditambahkan 2026-12-19).
 - **Selesai jika**: semua jenis transaksi bisa dicatat, saldo dompet benar, kategori pengeluaran terakhir tidak bisa dihapus, scan terkunci tanpa kategori.
 
 ### Fase 4 — Scan struk
@@ -421,7 +422,7 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - [ ] Build rilis Android (APK atau Play Console internal testing).
 - **Selesai jika**: dipakai harian 2 minggu tanpa bug yang menghilangkan data.
 
-Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, fitur lain sesuai permintaan user.
+Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, **mode layar lebar** untuk melihat catatan keuangan di laptop/PC (riwayat transaksi dan grafik pengeluaran bulan ini per kategori; bentuknya, web atau aplikasi desktop, diputuskan nanti; ditambahkan 2026-12-19), fitur lain sesuai permintaan user.
 
 ## 11. Pengujian
 
