@@ -180,9 +180,12 @@ export interface CandidateResult {
   failures: { id: string; error: string }[];
 }
 
-/** ⏳ until every planned document is scored, so a partial run is never read as pass/fail. */
-const verdict = (r: CandidateResult) =>
-  r.completed < r.planned ? "⏳" : meetsTargets(r.overall) ? "✅" : "❌";
+/**
+ * ⏳ until every planned document is scored and the plan covers the whole verified dataset, so
+ * a partial run is never read as pass/fail.
+ */
+const verdict = (r: CandidateResult, partial: string[]) =>
+  partial.length || r.completed < r.planned ? "⏳" : meetsTargets(r.overall) ? "✅" : "❌";
 
 const pct = (r: number | null) => (r === null ? "–" : `${(r * 100).toFixed(1)}%`);
 const frac = (f: { correct: number; total: number; rate: number | null }) =>
@@ -197,6 +200,8 @@ export function formatReport(
     documents: number;
     /** Candidates not run, with the reason (e.g. missing API key). */
     skipped: string[];
+    /** Why the selected documents cannot decide D7 (see selectEntries), or empty. */
+    partial: string[];
     /** The run ignored the cache (--fresh). */
     fresh: boolean;
   },
@@ -221,7 +226,7 @@ export function formatReport(
     const cost = r.usage.avgCostUsd === null ? "?" : `$${r.usage.avgCostUsd.toFixed(4)}`;
     const lat = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
     lines.push(
-      `| \`${r.candidate.label}\` | ${verdict(r)} | ${frac(s.total)} | ${items} | ` +
+      `| \`${r.candidate.label}\` | ${verdict(r, meta.partial)} | ${frac(s.total)} | ${items} | ` +
         `${frac(s.total_validation)} | ${frac(s.doc_type)} | ${frac(s.occurred_at)} | ` +
         `${frac(s.merchant)} | ${frac(s.reference_no)} | ${s.errors} | ` +
         `${Math.round(r.usage.avgInput)} / ${Math.round(r.usage.avgOutput)} / ${
@@ -240,6 +245,14 @@ export function formatReport(
       `| \`${r.candidate.label}\` | ${
         types.map((t) => (r.byDocType[t] ? frac(r.byDocType[t].total) : "–")).join(" | ")
       } |`,
+    );
+  }
+
+  if (meta.partial.length) {
+    lines.push("");
+    lines.push(
+      `D7 belum dinilai karena run ini sebagian: ${meta.partial.join("; ")}. ` +
+        "Untuk menilai D7, jalankan semua dokumen dengan ground truth terverifikasi.",
     );
   }
 

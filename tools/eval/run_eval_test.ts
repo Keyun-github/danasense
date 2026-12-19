@@ -5,7 +5,13 @@ import {
   parseModelSpec,
 } from "../../supabase/functions/extract-document/provider.ts";
 import { parseArgs } from "./report.ts";
-import { loadDataset, runCandidate, type RunDeps, selectRunnable } from "./run_eval.ts";
+import {
+  loadDataset,
+  runCandidate,
+  type RunDeps,
+  selectEntries,
+  selectRunnable,
+} from "./run_eval.ts";
 
 const valid = (verified: boolean, total = 25000) =>
   JSON.stringify({
@@ -55,6 +61,33 @@ Deno.test("selectRunnable skips candidates without a key", () => {
     ["gemini-3.5-flash-lite:minimal", "g-key"],
   ]);
   assertEquals(skipped, ["groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)"]);
+});
+
+Deno.test("selectEntries reports why a selection cannot decide D7", () => {
+  const entry = (id: string, doc_type: "receipt" | "qris_payment", verified = true) => ({
+    id,
+    imagePath: `${id}.jpg`,
+    mimeType: "image/jpeg",
+    truth: { ...JSON.parse(valid(verified)), doc_type },
+  });
+  const all = [entry("a", "qris_payment"), entry("b", "receipt"), entry("c", "receipt")];
+  const select = (args: string[], entries = all) => {
+    const s = selectEntries(entries, parseArgs(args));
+    return [s.entries.map((e) => e.id).join(""), s.partial];
+  };
+
+  assertEquals(select([]), ["abc", []]);
+  assertEquals(select(["--limit", "2"]), ["ab", ["--limit 2"]]);
+  assertEquals(select(["--only", "receipt"]), ["bc", ["--only receipt"]]);
+  // A limit or filter that leaves nothing out is still a full run.
+  assertEquals(select(["--limit", "3"]), ["abc", []]);
+  assertEquals(select(["--only", "receipt"], all.slice(1)), ["bc", []]);
+
+  const mixed = [...all, entry("d", "receipt", false)];
+  assertEquals(select(["--include-unverified"], mixed), ["abcd", [
+    "1 dokumen belum diverifikasi",
+  ]]);
+  assertEquals(select(["--include-unverified"]), ["abc", []]);
 });
 
 // --- runCandidate: cache, quota stop, re-scoring -------------------------------------------

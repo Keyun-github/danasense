@@ -4,6 +4,10 @@
 import type { ConfidenceField, Draft } from "./schema.ts";
 
 export const TOTAL_TOLERANCE = 100;
+/**
+ * Per unit: unit_price is whole rupiah, so rounding it (e.g. 10000 / 7) is off by less than
+ * Rp1 for every unit of qty.
+ */
 export const ITEM_TOLERANCE = 1;
 export const LOW_CONFIDENCE_THRESHOLD = 0.8;
 export const DUPLICATE_WINDOW_MS = 5 * 60_000;
@@ -57,7 +61,7 @@ export function validateDraft(draft: Draft, ctx: ValidationContext): WarningCode
     draft.items.forEach((item, index) => {
       if (
         item.unit_price !== null &&
-        Math.abs(item.qty * item.unit_price - item.amount) > ITEM_TOLERANCE
+        Math.abs(item.qty * item.unit_price - item.amount) > ITEM_TOLERANCE * Math.max(1, item.qty)
       ) {
         warnings.push(`ITEM_MISMATCH:${index}`);
       }

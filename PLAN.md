@@ -339,6 +339,7 @@ Header `Authorization: Bearer <access token user>`.
 - Jangan menebak nilai yang tidak terbaca → `null`.
 - Satu baris struk = satu item; baris modifier (mis. "+ extra shot", "Less sugar") digabung ke item di atasnya.
 - Kenali label Indonesia: PPN, PB1, Pajak Resto, Service, Svc, Disc/Diskon, Pembulatan, Biaya Admin, Total, Grand Total, Tunai, Kembali.
+- Harga item (`amount`, `unit_price`) ditulis sebelum diskon; potongan hanya masuk ke `discount` dan dihitung sekali (ditambahkan 2026-12-19).
 - Jangan masukkan "Tunai", "Kembali", "Bayar" sebagai item.
 - BCA: salin nomor referensi/nomor transaksi persis, termasuk huruf dan tanda hubung.
 - Gambar bukan dokumen yang didukung → `doc_type: "unknown"`.
@@ -348,7 +349,7 @@ Header `Authorization: Bearer <access token user>`.
 | Cek | Aturan | Jika gagal |
 | --- | --- | --- |
 | Total struk | Σ item − diskon + pajak + service + pembulatan = total (toleransi Rp100) | `TOTAL_MISMATCH` (blokir simpan sampai diperbaiki) |
-| Item | qty × unit_price = amount (toleransi Rp1) | `ITEM_MISMATCH` per item |
+| Item | qty × unit_price = amount (toleransi Rp1 per unit qty, minimal Rp1, karena `unit_price` dibulatkan ke rupiah; diubah 2026-12-19) | `ITEM_MISMATCH` per item |
 | Tanggal | tidak di masa depan, tidak > 1 tahun lalu | `DATE_SUSPICIOUS` |
 | Duplikat | `reference_no` sudah ada, atau merchant + total sama dalam ±5 menit | `POSSIBLE_DUPLICATE` |
 | Status transfer | mengandung "Berhasil"/"Sukses"/"Success" | `TRANSFER_NOT_SUCCESS` |

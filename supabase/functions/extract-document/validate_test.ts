@@ -77,6 +77,27 @@ Deno.test("ITEM_MISMATCH: qty x unit_price must equal amount (tolerance Rp1)", (
   assertEquals(validateDraft(draft, ctx), ["ITEM_MISMATCH:1"]);
 });
 
+Deno.test("ITEM_MISMATCH: a unit price rounded to whole rupiah is not a mismatch", () => {
+  const warningsFor = (unit_price: number) =>
+    validateDraft(
+      receipt({
+        items: [{ name: "A", qty: 7, unit_price, amount: 10000 }],
+        discount: 0,
+        tax: 0,
+        service_charge: 0,
+        rounding: 0,
+        total: 10000,
+      }),
+      ctx,
+    );
+  // 10000 / 7 = 1428.57: rounded up gives 10003, cut off gives 9996.
+  assertEquals(warningsFor(1429), []);
+  assertEquals(warningsFor(1428), []);
+  // Rp2 off per unit is more than rounding can explain.
+  assertEquals(warningsFor(1430), ["ITEM_MISMATCH:0"]);
+  assertEquals(warningsFor(1427), ["ITEM_MISMATCH:0"]);
+});
+
 Deno.test("DATE_SUSPICIOUS: future or older than one year", () => {
   assertEquals(validateDraft(receipt({ occurred_at: "2026-12-19T12:04:00" }), ctx), []);
   assertEquals(validateDraft(receipt({ occurred_at: "2026-12-20T08:00:00" }), ctx), [

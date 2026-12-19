@@ -107,6 +107,29 @@ export async function loadDataset(dir: string, includeUnverified: boolean): Prom
   return { entries, problems, skippedUnverified };
 }
 
+/**
+ * Applies --only and --limit. `partial` lists why the selection cannot decide D7: documents
+ * were left out, or some ground truth is not verified yet.
+ */
+export function selectEntries(
+  all: DatasetEntry[],
+  opts: EvalOptions,
+): { entries: DatasetEntry[]; partial: string[] } {
+  const partial: string[] = [];
+  let entries = all;
+  if (opts.only) {
+    entries = entries.filter((e) => e.truth.doc_type === opts.only);
+    if (entries.length < all.length) partial.push(`--only ${opts.only}`);
+  }
+  if (opts.limit && opts.limit < entries.length) {
+    entries = entries.slice(0, opts.limit);
+    partial.push(`--limit ${opts.limit}`);
+  }
+  const unverified = entries.filter((e) => !e.truth.verified).length;
+  if (unverified) partial.push(`${unverified} dokumen belum diverifikasi`);
+  return { entries, partial };
+}
+
 interface DocResult {
   id: string;
   doc_type: string;
@@ -336,9 +359,7 @@ async function main(): Promise<number> {
     console.error(`! ${load.skippedUnverified} dokumen dilewati karena verified=false`);
   }
 
-  let entries = load.entries;
-  if (opts.only) entries = entries.filter((e) => e.truth.doc_type === opts.only);
-  if (opts.limit) entries = entries.slice(0, opts.limit);
+  const { entries, partial } = selectEntries(load.entries, opts);
   if (entries.length === 0) {
     console.error("Tidak ada dokumen untuk dievaluasi.");
     return 1;
@@ -361,6 +382,7 @@ async function main(): Promise<number> {
     hint: opts.hint,
     documents: entries.length,
     skipped,
+    partial,
     fresh: opts.fresh,
   });
   const outDir = `tools/eval/out/${stamp}`;

@@ -103,8 +103,8 @@ export const EXTRACTION_SCHEMA = {
         properties: {
           name: { type: "string", description: "Nama item seperti tercetak." },
           qty: { type: "number", description: "Jumlah; 1 jika tidak tercetak." },
-          unit_price: nullableMoney("Harga satuan."),
-          amount: money("Subtotal baris (qty x harga satuan)."),
+          unit_price: nullableMoney("Harga satuan sebelum diskon."),
+          amount: money("Subtotal baris (qty x harga satuan), sebelum diskon."),
         },
         required: ["name", "qty", "unit_price", "amount"],
       },

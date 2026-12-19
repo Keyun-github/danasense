@@ -85,6 +85,10 @@ menulis "X dari Y dokumen selesai" dengan kolom D7 ⏳. **Jalankan perintah yang
 dokumen yang sudah selesai diambil dari cache, hanya sisanya yang dipanggil. Kuota Gemini direset
 tengah malam waktu Pasifik (sekitar pukul 15.00 WIB).
 
+Kolom D7 juga tetap ⏳ kalau run-nya hanya sebagian: ada dokumen yang tidak ikut karena `--limit`
+atau `--only`, atau ada ground truth yang belum diverifikasi (`--include-unverified`). Laporan
+menuliskan alasannya.
+
 Cache otomatis tidak dipakai kalau gambar, model, level, hint, atau isi request (prompt, skema,
 parameter) berubah. Kalau ground truth kamu koreksi, cukup jalankan ulang: skor dihitung ulang tanpa
 memanggil API. Pakai `--fresh` untuk memaksa semua dokumen dipanggil ulang; kalau run `--fresh`

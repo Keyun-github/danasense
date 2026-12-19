@@ -3,7 +3,7 @@
 
 import type { DocTypeHint } from "./schema.ts";
 
-export const PROMPT_VERSION = "2026-12-19.2";
+export const PROMPT_VERSION = "2026-12-19.3";
 
 export const SYSTEM_INSTRUCTION =
   `Kamu membaca dokumen keuangan Indonesia dari satu gambar dan mengisi JSON sesuai skema.
@@ -23,8 +23,10 @@ Aturan umum:
 Struk (receipt):
 - Satu baris barang = satu item. Baris modifier (mis. "+ extra shot", "Less sugar", "Large") digabung ke item di atasnya: nama ditambahkan, harganya dijumlahkan ke amount item tersebut.
   unit_price item gabungan ini = amount dibagi qty (harga satuan sudah termasuk modifier).
-- amount = subtotal baris setelah dikali qty. unit_price = harga satuan jika tercetak, selain itu null.
+- amount = subtotal baris setelah dikali qty, SEBELUM diskon. unit_price = harga satuan sebelum diskon jika tercetak, selain itu null.
 - Diskon per item atau diskon total dijumlahkan ke "discount" sebagai angka positif; jangan jadikan item.
+  Jika ada baris diskon di bawah sebuah item (mis. "Disc -2.000"), salin harga item apa adanya dan JANGAN kurangi amount atau unit_price-nya; potongan itu hanya masuk ke "discount".
+  Setiap diskon dihitung sekali. Baris ringkasan (mis. "Total Diskon", "Anda Hemat") yang mengulang diskon per item tidak dijumlahkan lagi.
 - Kenali label: PPN, PB1, Pajak Resto, Tax -> tax, HANYA jika pajak itu ditambahkan di atas subtotal. Service, Svc, Service Charge -> service_charge. Disc, Diskon, Potongan, Promo -> discount. Pembulatan, Rounding -> rounding. Total, Grand Total, Total Bayar -> total.
 - Jika struk menyatakan harga sudah termasuk pajak (mis. "Harga sudah termasuk PPN", "Harga BKP sudah termasuk pajak", atau baris informasi DPP ... PPN ...), tax = 0, karena pajaknya tidak menambah total.
 - Jangan masukkan "Subtotal", "Tunai", "Cash", "Kembali", "Kembalian", "Bayar", "Debit", "Kartu", atau poin/member sebagai item.

@@ -128,6 +128,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
       hint: "auto",
       documents: 1,
       skipped: [],
+      partial: [],
       fresh: false,
     },
   );
@@ -169,6 +170,7 @@ Deno.test("formatReport marks incomplete runs and explains how to resume", () =>
       hint: "auto",
       documents: 3,
       skipped: ["groq/qwen/qwen3.8-27b:none (GROQ_API_KEY belum di-set)"],
+      partial: [],
       fresh: false,
     },
   );
@@ -204,12 +206,13 @@ function partialResult(over: Partial<CandidateResult>): CandidateResult {
   };
 }
 
-const meta = (fresh: boolean) => ({
+const meta = (fresh: boolean, partial: string[] = []) => ({
   date: "2026-12-19 10:00 UTC",
   promptVersion: "v1",
   hint: "auto",
   documents: 3,
   skipped: [],
+  partial,
   fresh,
 });
 
@@ -231,4 +234,16 @@ Deno.test("formatReport: resume advice after --fresh drops --fresh", () => {
     meta(true),
   );
   assertStringIncludes(md, "Jalankan perintah yang sama tanpa `--fresh` besok untuk melanjutkan");
+});
+
+Deno.test("formatReport: a partial selection never shows a D7 verdict", () => {
+  const rowOf = (md: string) =>
+    md.split("\n").find((l) => l.startsWith("| `groq/qwen/qwen3.8-27b:none` | "))!;
+  // Every selected document is correct, so a full run would be a pass.
+  assertStringIncludes(rowOf(formatReport([partialResult({})], meta(false))), "| ✅ |");
+
+  const md = formatReport([partialResult({})], meta(false, ["--limit 3", "1 belum diverifikasi"]));
+  assertStringIncludes(rowOf(md), "| ⏳ |");
+  assertStringIncludes(md, "D7 belum dinilai");
+  assertStringIncludes(md, "--limit 3; 1 belum diverifikasi");
 });
