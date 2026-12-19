@@ -432,30 +432,28 @@ revoke all on function public.transaction_lines_check_total() from public, anon,
 -- invoker): RLS and the Phase 1 owner triggers still apply, and a wallet or
 -- category that belongs to someone else surfaces as 42501 on insert.
 --
+-- The rules shared by both functions live in two pure helpers in the `private`
+-- schema, which PostgREST does not expose (supabase/config.jsonc lists only
+-- public and graphql_public). The helpers read no tables. Because the RPCs run
+-- as the caller, `authenticated` needs usage on the schema and execute on them.
+--
 -- p_lines is a JSON array: [{"category_id": uuid, "amount": int, "description": text|null}].
 -- It is validated before anything is written:
 --   22023  not an array, an element that is not an object, a missing/non-uuid
 --          category_id, or an amount that is not an integer number
 --   DS303  amount <= 0
--- The line parsing is written out in both functions on purpose: an invoker
--- function cannot call a private helper that is not granted to the caller, and
--- granting a helper would expose it as an API.
 -- expense/income: lines required (DS301), p_to_wallet_id and p_amount must be
 --   null (22023), total_amount is the sum of the lines.
 -- transfer: no lines (DS302), p_to_wallet_id required (22023), p_amount > 0 (DS303).
 -- Blank texts become null; surrounding spaces are trimmed.
 
-create function public.create_transaction_with_lines(
-  p_type public.transaction_type,
-  p_wallet_id uuid,
-  p_occurred_at timestamptz,
-  p_lines jsonb default '[]'::jsonb,
-  p_to_wallet_id uuid default null,
-  p_amount bigint default null,
-  p_merchant_or_party text default null,
-  p_note text default null
-)
-returns uuid
+create schema private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+-- Parses and validates p_lines; returns the lines in array order.
+create function private.parse_manual_lines(p_lines jsonb)
+returns table (category_id uuid, amount bigint, description text, sort_order int)
 language plpgsql
 security invoker
 set search_path = ''
@@ -463,15 +461,9 @@ as $$
 declare
   v_el jsonb;
   v_idx int := 0;
-  v_cats uuid[] := '{}';
-  v_amts bigint[] := '{}';
-  v_descs text[] := '{}';
   v_cat uuid;
   v_amt numeric;
-  v_total bigint;
-  v_id uuid;
 begin
-  -- Parse and validate the lines.
   if p_lines is null or jsonb_typeof(p_lines) <> 'array' then
     raise exception using errcode = '22023', message = 'p_lines must be a JSON array';
   end if;
@@ -498,17 +490,33 @@ begin
     if v_amt <= 0 then
       raise exception using errcode = 'DS303', message = format('Line %s amount must be greater than zero', v_idx);
     end if;
-    if jsonb_typeof(v_el -> 'description') not in ('string', 'null') and v_el ? 'description' then
+    if v_el ? 'description' and jsonb_typeof(v_el -> 'description') not in ('string', 'null') then
       raise exception using errcode = '22023', message = format('Line %s description must be text', v_idx);
     end if;
-    v_cats := v_cats || v_cat;
-    v_amts := v_amts || v_amt::bigint;
-    v_descs := v_descs || nullif(btrim(v_el ->> 'description'), '');
+    category_id := v_cat;
+    amount := v_amt::bigint;
+    description := nullif(btrim(v_el ->> 'description'), '');
+    sort_order := v_idx - 1;
+    return next;
   end loop;
+end;
+$$;
 
-  -- Shape rules per type.
+-- Shape rules per transaction type, given the parsed line count.
+create function private.check_manual_shape(
+  p_type public.transaction_type,
+  p_line_count bigint,
+  p_to_wallet_id uuid,
+  p_amount bigint
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
   if p_type = 'transfer' then
-    if v_idx > 0 then
+    if p_line_count > 0 then
       raise exception using errcode = 'DS302', message = 'A transfer cannot have lines';
     end if;
     if p_to_wallet_id is null or p_amount is null then
@@ -517,16 +525,49 @@ begin
     if p_amount <= 0 then
       raise exception using errcode = 'DS303', message = 'A transfer amount must be greater than zero';
     end if;
-    v_total := p_amount;
   else
     if p_to_wallet_id is not null or p_amount is not null then
       raise exception using errcode = '22023', message = 'Only a transfer takes a destination wallet or an amount';
     end if;
-    if v_idx = 0 then
+    if p_line_count = 0 then
       raise exception using errcode = 'DS301', message = 'An expense or income needs at least one line';
     end if;
-    v_total := (select sum(a) from unnest(v_amts) as a);
   end if;
+end;
+$$;
+
+revoke all on function private.parse_manual_lines(jsonb) from public, anon;
+revoke all on function private.check_manual_shape(public.transaction_type, bigint, uuid, bigint) from public, anon;
+grant execute on function private.parse_manual_lines(jsonb) to authenticated;
+grant execute on function private.check_manual_shape(public.transaction_type, bigint, uuid, bigint) to authenticated;
+
+create function public.create_transaction_with_lines(
+  p_type public.transaction_type,
+  p_wallet_id uuid,
+  p_occurred_at timestamptz,
+  p_lines jsonb default '[]'::jsonb,
+  p_to_wallet_id uuid default null,
+  p_amount bigint default null,
+  p_merchant_or_party text default null,
+  p_note text default null
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_cats uuid[];
+  v_count bigint;
+  v_sum bigint;
+  v_total bigint;
+  v_id uuid;
+begin
+  select coalesce(array_agg(l.category_id), '{}'), count(*), coalesce(sum(l.amount), 0)::bigint
+    into v_cats, v_count, v_sum
+    from private.parse_manual_lines(p_lines) l;
+  perform private.check_manual_shape(p_type, v_count, p_to_wallet_id, p_amount);
+  v_total := case when p_type = 'transfer' then p_amount else v_sum end;
 
   -- Archived wallets and categories cannot be chosen for a new transaction.
   if exists (
@@ -551,8 +592,8 @@ begin
 
   insert into public.transaction_lines
     (transaction_id, category_id, amount, description, line_kind, sort_order)
-  select v_id, l.cat, l.amt, l.descr, 'item', (l.n - 1)::int
-    from unnest(v_cats, v_amts, v_descs) with ordinality as l(cat, amt, descr, n);
+  select v_id, l.category_id, l.amount, l.description, 'item', l.sort_order
+    from private.parse_manual_lines(p_lines) l;
 
   return v_id;
 end;
@@ -575,49 +616,15 @@ set search_path = ''
 as $$
 declare
   v_row public.transactions;
-  v_el jsonb;
-  v_idx int := 0;
-  v_cats uuid[] := '{}';
-  v_amts bigint[] := '{}';
-  v_descs text[] := '{}';
-  v_cat uuid;
-  v_amt numeric;
+  v_cats uuid[];
+  v_count bigint;
+  v_sum bigint;
   v_total bigint;
 begin
-  -- Parse and validate the lines (same rules as create_transaction_with_lines).
-  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then
-    raise exception using errcode = '22023', message = 'p_lines must be a JSON array';
-  end if;
-  for v_el in select e from jsonb_array_elements(p_lines) as e loop
-    v_idx := v_idx + 1;
-    if jsonb_typeof(v_el) <> 'object' then
-      raise exception using errcode = '22023', message = format('Line %s must be an object', v_idx);
-    end if;
-    if jsonb_typeof(v_el -> 'category_id') is distinct from 'string' then
-      raise exception using errcode = '22023', message = format('Line %s needs a category_id', v_idx);
-    end if;
-    begin
-      v_cat := (v_el ->> 'category_id')::uuid;
-    exception when invalid_text_representation then
-      raise exception using errcode = '22023', message = format('Line %s has an invalid category_id', v_idx);
-    end;
-    if jsonb_typeof(v_el -> 'amount') is distinct from 'number' then
-      raise exception using errcode = '22023', message = format('Line %s needs an integer amount', v_idx);
-    end if;
-    v_amt := (v_el ->> 'amount')::numeric;
-    if v_amt <> trunc(v_amt) then
-      raise exception using errcode = '22023', message = format('Line %s amount must be an integer', v_idx);
-    end if;
-    if v_amt <= 0 then
-      raise exception using errcode = 'DS303', message = format('Line %s amount must be greater than zero', v_idx);
-    end if;
-    if jsonb_typeof(v_el -> 'description') not in ('string', 'null') and v_el ? 'description' then
-      raise exception using errcode = '22023', message = format('Line %s description must be text', v_idx);
-    end if;
-    v_cats := v_cats || v_cat;
-    v_amts := v_amts || v_amt::bigint;
-    v_descs := v_descs || nullif(btrim(v_el ->> 'description'), '');
-  end loop;
+  -- Validate the input before touching anything.
+  select coalesce(array_agg(l.category_id), '{}'), count(*), coalesce(sum(l.amount), 0)::bigint
+    into v_cats, v_count, v_sum
+    from private.parse_manual_lines(p_lines) l;
 
   -- Lock the caller's row. type, source, extraction_id and reference_no stay as they are.
   select * into v_row
@@ -628,27 +635,8 @@ begin
     raise exception using errcode = 'P0002', message = 'Transaction not found';
   end if;
 
-  -- Shape rules per the existing type.
-  if v_row.type = 'transfer' then
-    if v_idx > 0 then
-      raise exception using errcode = 'DS302', message = 'A transfer cannot have lines';
-    end if;
-    if p_to_wallet_id is null or p_amount is null then
-      raise exception using errcode = '22023', message = 'A transfer needs a destination wallet and an amount';
-    end if;
-    if p_amount <= 0 then
-      raise exception using errcode = 'DS303', message = 'A transfer amount must be greater than zero';
-    end if;
-    v_total := p_amount;
-  else
-    if p_to_wallet_id is not null or p_amount is not null then
-      raise exception using errcode = '22023', message = 'Only a transfer takes a destination wallet or an amount';
-    end if;
-    if v_idx = 0 then
-      raise exception using errcode = 'DS301', message = 'An expense or income needs at least one line';
-    end if;
-    v_total := (select sum(a) from unnest(v_amts) as a);
-  end if;
+  perform private.check_manual_shape(v_row.type, v_count, p_to_wallet_id, p_amount);
+  v_total := case when v_row.type = 'transfer' then p_amount else v_sum end;
 
   -- An archived wallet may stay; choosing one newly is not allowed.
   if exists (
@@ -683,8 +671,8 @@ begin
   delete from public.transaction_lines where transaction_id = p_id;
   insert into public.transaction_lines
     (transaction_id, category_id, amount, description, line_kind, sort_order)
-  select p_id, l.cat, l.amt, l.descr, 'item', (l.n - 1)::int
-    from unnest(v_cats, v_amts, v_descs) with ordinality as l(cat, amt, descr, n);
+  select p_id, l.category_id, l.amount, l.description, 'item', l.sort_order
+    from private.parse_manual_lines(p_lines) l;
 end;
 $$;
 

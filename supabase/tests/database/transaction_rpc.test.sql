@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(39);
+select plan(44);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -296,6 +296,43 @@ select throws_ok($$
     current_setting('test.trim_id')::uuid, 'a0000000-0000-0000-0000-00000000000a', now(),
     '[]'::jsonb)
 $$, 'DS301', null, 'update with no lines is rejected');
+
+select throws_ok($$
+  set constraints all deferred;
+  select public.update_transaction_with_lines(
+    current_setting('test.trim_id')::uuid, 'a0000000-0000-0000-0000-00000000000a', now(),
+    '{"category_id": "a1000000-0000-0000-0000-000000000003"}'::jsonb)
+$$, '22023', null, 'update with lines that are not an array is rejected');
+
+select throws_ok($$
+  set constraints all deferred;
+  select public.update_transaction_with_lines(
+    current_setting('test.trim_id')::uuid, 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000003", "amount": 0}]'::jsonb)
+$$, 'DS303', null, 'update with line amount 0 is rejected');
+
+select throws_ok($$
+  set constraints all deferred;
+  select public.update_transaction_with_lines(
+    current_setting('test.trim_id')::uuid, 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "not-a-uuid", "amount": 1000}]'::jsonb)
+$$, '22023', null, 'update with a malformed category_id is rejected');
+
+select throws_ok($$
+  set constraints all deferred;
+  select public.update_transaction_with_lines(
+    current_setting('test.transfer_id')::uuid, 'a0000000-0000-0000-0000-00000000000b', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000003", "amount": 1000}]'::jsonb,
+    'a0000000-0000-0000-0000-00000000000a', 1000)
+$$, 'DS302', null, 'update of a transfer with lines is rejected');
+
+select throws_ok($$
+  set constraints all deferred;
+  select public.update_transaction_with_lines(
+    current_setting('test.trim_id')::uuid, 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000003", "amount": 1000}]'::jsonb,
+    'a0000000-0000-0000-0000-00000000000b')
+$$, '22023', null, 'update of an expense with a destination wallet is rejected');
 
 select throws_ok($$
   set constraints all deferred;
