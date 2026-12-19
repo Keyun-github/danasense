@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(24);
+select plan(30);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: two users, A and B.
@@ -88,6 +88,29 @@ select ok((select is_primary from public.wallets where name = 'GoPay'),
   'GoPay is still primary after the failed set_primary_wallet (rolled back)');
 
 select throws_ok(
+  $$set constraints all deferred;
+    update public.wallets set is_primary = false where is_primary;
+    set constraints all immediate$$,
+  'DS103', null, 'clearing the primary directly is rejected at commit');
+select throws_ok(
+  $$set constraints all deferred;
+    update public.wallets set is_primary = false where is_primary;
+    update public.wallets set archived = true;
+    set constraints all immediate$$,
+  'DS103', null, 'clearing the primary and then archiving every wallet is rejected at commit');
+select lives_ok(
+  $$set constraints all deferred;
+    select public.set_primary_wallet('a0000000-0000-0000-0000-00000000000c');
+    set constraints all immediate;
+    set constraints all deferred;
+    select public.set_primary_wallet('a0000000-0000-0000-0000-00000000000b');
+    set constraints all immediate$$,
+  'set_primary_wallet commits with exactly one primary');
+set constraints all deferred; -- a lives_ok that ends immediate leaves the session immediate
+select ok(not (select prosecdef from pg_proc where oid = 'public.wallets_default_primary()'::regprocedure),
+  'wallets_default_primary is security invoker');
+
+select throws_ok(
   $$update public.wallets set is_primary = true where id = 'a0000000-0000-0000-0000-00000000000c'$$,
   '23505', null, 'a second primary wallet violates the unique index');
 select throws_ok(
@@ -108,6 +131,11 @@ values ('b0000000-0000-0000-0000-00000000000a', 'Lama', 'cash', true);
 select ok(not (select is_primary from public.wallets where name = 'Lama')
   and not public.has_active_wallet(),
   'an archived first wallet is not primary and the gate stays closed');
+
+select throws_ok(
+  $$set constraints all deferred;
+    set constraints all immediate$$,
+  'DS103', null, 'committing B with only an archived wallet is rejected');
 
 insert into public.wallets (id, name, kind)
 values ('b0000000-0000-0000-0000-00000000000b', 'Dana', 'ewallet');
@@ -130,5 +158,10 @@ select throws_ok(
   'P0002', null, 'a random wallet id is rejected');
 
 select pg_temp.logout();
+select lives_ok(
+  $$set constraints all deferred;
+    update public.wallets set is_primary = false where is_primary;
+    set constraints all immediate$$,
+  'without a JWT (admin) clearing the primary is allowed');
 select * from finish();
 rollback;

@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(31);
+select plan(34);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -154,6 +154,13 @@ $$, 'archive GoPay');
 select is(
   (select archived::text || '/' || balance::text from public.v_wallet_balances where name = 'GoPay'),
   'true/93000', 'an archived wallet still appears with its balance');
+select table_privs_are('public', 'v_wallet_balances', 'authenticated', ARRAY['SELECT'],
+  'authenticated can only select from v_wallet_balances');
+select table_privs_are('public', 'v_wallet_balances', 'anon', ARRAY[]::text[],
+  'anon has no privileges on v_wallet_balances');
+select throws_ok(
+  $$update public.v_wallet_balances set name = 'x'$$,
+  '42501', null, 'updating through v_wallet_balances is denied');
 select is((select pg_typeof(balance)::text from public.v_wallet_balances limit 1),
   'bigint', 'balance is bigint');
 

@@ -236,7 +236,7 @@ Diterapkan di `supabase/migrations/20261219120000_phase3_manual_recording.sql`; 
 
 **Dompet** — kolom baru:
 
-- `is_primary boolean not null default false`: maksimal satu dompet utama per user (partial unique index). Dompet aktif pertama otomatis jadi utama. Dompet utama tidak bisa diarsipkan/dihapus oleh user (pindahkan dulu lewat `set_primary_wallet`), dan dompet terarsip tidak bisa jadi utama.
+- `is_primary boolean not null default false`: maksimal satu dompet utama per user (partial unique index). Dompet aktif pertama otomatis jadi utama. Dompet utama tidak bisa diarsipkan/dihapus oleh user (pindahkan dulu lewat `set_primary_wallet`), dan dompet terarsip tidak bisa jadi utama. Selama user punya dompet, harus ada satu dompet utama: constraint trigger deferred menolak (`DS103`) commit yang membiarkan user punya dompet tanpa utama, misalnya mengosongkan `is_primary` langsung atau menyimpan dompet pertama yang terarsip.
 - `opening_balance_at timestamptz not null default now()`: tanggal saldo awal. Hanya transaksi dengan `occurred_at >= opening_balance_at` yang memengaruhi saldo dompet itu.
 - Dompet terarsip tidak bisa jadi sumber/tujuan transaksi baru (atau dipilih baru saat edit).
 
@@ -269,6 +269,7 @@ Diterapkan di `supabase/migrations/20261219120000_phase3_manual_recording.sql`; 
 | --- | --- |
 | `DS101` | Dompet terarsip jadi sumber/tujuan transaksi baru, atau baru dipilih saat edit |
 | `DS102` | User mengarsipkan/menghapus dompet utama, atau dompet terarsip dijadikan utama |
+| `DS103` | Dompet user akan tersisa tanpa dompet utama (dicek saat commit); ganti dompet utama hanya lewat `set_primary_wallet` |
 | `DS201` | Kategori pengeluaran aktif terakhir akan berhenti jadi kategori pengeluaran aktif (arsip, hapus, ganti tipe) |
 | `DS202` | Kategori terarsip dipilih untuk baris yang belum memakainya |
 | `DS203` | Tipe kategori baris berbeda dari tipe transaksi, atau kategori yang sudah dipakai berganti tipe |

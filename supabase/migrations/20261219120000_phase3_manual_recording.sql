@@ -7,6 +7,7 @@
 -- | ------- | ---------------------------------------------------------------------------------------- |
 -- | `DS101` | An archived wallet is the source/destination of a new transaction, or is newly chosen on edit |
 -- | `DS102` | A signed-in user archives or deletes the primary wallet, or an archived wallet is made primary |
+-- | `DS103` | A signed-in user's wallets would be left without a primary wallet (checked at commit); change the primary only with set_primary_wallet |
 -- | `DS201` | The last active expense category would stop being one (archive, delete, or type change)  |
 -- | `DS202` | An archived category is chosen for a line it was not already on                          |
 -- | `DS203` | A line's category type differs from its transaction type, or a used category changes type |
@@ -51,7 +52,6 @@ create unique index wallets_one_primary_per_user
 create function public.wallets_default_primary()
 returns trigger
 language plpgsql
-security definer
 set search_path = ''
 as $$
 begin
@@ -116,7 +116,35 @@ create trigger wallets_guard_delete
   before delete on public.wallets
   for each row execute function public.wallets_guard_delete();
 
+-- A signed-in user who has wallets must always have a primary one. Checked at
+-- commit so set_primary_wallet (clear, then set) passes. Admin / auth-user
+-- cascade (auth.uid() is null) is skipped.
+create function public.wallets_require_primary()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null
+     and exists (select 1 from public.wallets where user_id = new.user_id)
+     and not exists (
+       select 1 from public.wallets
+        where user_id = new.user_id and is_primary
+     ) then
+    raise exception using errcode = 'DS103',
+      message = 'A user''s wallets must include a primary wallet; change it with set_primary_wallet';
+  end if;
+  return null;
+end;
+$$;
+
+create constraint trigger wallets_require_primary
+  after insert or update of is_primary, archived on public.wallets
+  deferrable initially deferred
+  for each row execute function public.wallets_require_primary();
+
 revoke all on function public.wallets_default_primary() from public, anon, authenticated;
+revoke all on function public.wallets_require_primary() from public, anon, authenticated;
 revoke all on function public.wallets_guard() from public, anon, authenticated;
 revoke all on function public.wallets_guard_delete() from public, anon, authenticated;
 
@@ -718,7 +746,7 @@ select
   ), 0))::bigint as balance
 from public.wallets w;
 
-revoke all on public.v_wallet_balances from public, anon;
+revoke all on public.v_wallet_balances from public, anon, authenticated;
 grant select on public.v_wallet_balances to authenticated;
 
 -- Total of expense transactions in the half-open range [p_from, p_to); 0 if none.
