@@ -232,7 +232,7 @@ Views untuk laporan (security invoker):
 
 ### Aturan Fase 3 (ditambahkan 2026-12-19)
 
-Diterapkan di `supabase/migrations/20261219120000_phase3_manual_recording.sql`; tes di `supabase/tests/database/`.
+Diterapkan di `supabase/migrations/20261219122653_phase3_manual_recording.sql`; tes di `supabase/tests/database/`.
 
 **Dompet** — kolom baru:
 
