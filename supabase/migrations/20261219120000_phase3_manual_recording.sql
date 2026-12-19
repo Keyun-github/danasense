@@ -423,3 +423,276 @@ revoke all on function public.transaction_lines_check_rules() from public, anon,
 revoke all on function public.check_transaction_total(uuid) from public, anon, authenticated;
 revoke all on function public.transactions_check_lines_total() from public, anon, authenticated;
 revoke all on function public.transaction_lines_check_total() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Transaction RPCs
+-- ---------------------------------------------------------------------------
+-- The app creates and edits transactions only through these two functions, so a
+-- header and its lines always change together. Both run as the caller (security
+-- invoker): RLS and the Phase 1 owner triggers still apply, and a wallet or
+-- category that belongs to someone else surfaces as 42501 on insert.
+--
+-- p_lines is a JSON array: [{"category_id": uuid, "amount": int, "description": text|null}].
+-- It is validated before anything is written:
+--   22023  not an array, an element that is not an object, a missing/non-uuid
+--          category_id, or an amount that is not an integer number
+--   DS303  amount <= 0
+-- The line parsing is written out in both functions on purpose: an invoker
+-- function cannot call a private helper that is not granted to the caller, and
+-- granting a helper would expose it as an API.
+-- expense/income: lines required (DS301), p_to_wallet_id and p_amount must be
+--   null (22023), total_amount is the sum of the lines.
+-- transfer: no lines (DS302), p_to_wallet_id required (22023), p_amount > 0 (DS303).
+-- Blank texts become null; surrounding spaces are trimmed.
+
+create function public.create_transaction_with_lines(
+  p_type public.transaction_type,
+  p_wallet_id uuid,
+  p_occurred_at timestamptz,
+  p_lines jsonb default '[]'::jsonb,
+  p_to_wallet_id uuid default null,
+  p_amount bigint default null,
+  p_merchant_or_party text default null,
+  p_note text default null
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_el jsonb;
+  v_idx int := 0;
+  v_cats uuid[] := '{}';
+  v_amts bigint[] := '{}';
+  v_descs text[] := '{}';
+  v_cat uuid;
+  v_amt numeric;
+  v_total bigint;
+  v_id uuid;
+begin
+  -- Parse and validate the lines.
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then
+    raise exception using errcode = '22023', message = 'p_lines must be a JSON array';
+  end if;
+  for v_el in select e from jsonb_array_elements(p_lines) as e loop
+    v_idx := v_idx + 1;
+    if jsonb_typeof(v_el) <> 'object' then
+      raise exception using errcode = '22023', message = format('Line %s must be an object', v_idx);
+    end if;
+    if jsonb_typeof(v_el -> 'category_id') is distinct from 'string' then
+      raise exception using errcode = '22023', message = format('Line %s needs a category_id', v_idx);
+    end if;
+    begin
+      v_cat := (v_el ->> 'category_id')::uuid;
+    exception when invalid_text_representation then
+      raise exception using errcode = '22023', message = format('Line %s has an invalid category_id', v_idx);
+    end;
+    if jsonb_typeof(v_el -> 'amount') is distinct from 'number' then
+      raise exception using errcode = '22023', message = format('Line %s needs an integer amount', v_idx);
+    end if;
+    v_amt := (v_el ->> 'amount')::numeric;
+    if v_amt <> trunc(v_amt) then
+      raise exception using errcode = '22023', message = format('Line %s amount must be an integer', v_idx);
+    end if;
+    if v_amt <= 0 then
+      raise exception using errcode = 'DS303', message = format('Line %s amount must be greater than zero', v_idx);
+    end if;
+    if jsonb_typeof(v_el -> 'description') not in ('string', 'null') and v_el ? 'description' then
+      raise exception using errcode = '22023', message = format('Line %s description must be text', v_idx);
+    end if;
+    v_cats := v_cats || v_cat;
+    v_amts := v_amts || v_amt::bigint;
+    v_descs := v_descs || nullif(btrim(v_el ->> 'description'), '');
+  end loop;
+
+  -- Shape rules per type.
+  if p_type = 'transfer' then
+    if v_idx > 0 then
+      raise exception using errcode = 'DS302', message = 'A transfer cannot have lines';
+    end if;
+    if p_to_wallet_id is null or p_amount is null then
+      raise exception using errcode = '22023', message = 'A transfer needs a destination wallet and an amount';
+    end if;
+    if p_amount <= 0 then
+      raise exception using errcode = 'DS303', message = 'A transfer amount must be greater than zero';
+    end if;
+    v_total := p_amount;
+  else
+    if p_to_wallet_id is not null or p_amount is not null then
+      raise exception using errcode = '22023', message = 'Only a transfer takes a destination wallet or an amount';
+    end if;
+    if v_idx = 0 then
+      raise exception using errcode = 'DS301', message = 'An expense or income needs at least one line';
+    end if;
+    v_total := (select sum(a) from unnest(v_amts) as a);
+  end if;
+
+  -- Archived wallets and categories cannot be chosen for a new transaction.
+  if exists (
+    select 1 from public.wallets w
+     where w.id in (p_wallet_id, p_to_wallet_id) and w.archived
+  ) then
+    raise exception using errcode = 'DS101', message = 'An archived wallet cannot be used';
+  end if;
+  if exists (
+    select 1 from public.categories c
+     where c.id = any (v_cats) and c.archived
+  ) then
+    raise exception using errcode = 'DS202', message = 'An archived category cannot be used';
+  end if;
+
+  insert into public.transactions
+    (type, wallet_id, to_wallet_id, occurred_at, total_amount, merchant_or_party, note)
+  values
+    (p_type, p_wallet_id, p_to_wallet_id, p_occurred_at, v_total,
+     nullif(btrim(p_merchant_or_party), ''), nullif(btrim(p_note), ''))
+  returning id into v_id;
+
+  insert into public.transaction_lines
+    (transaction_id, category_id, amount, description, line_kind, sort_order)
+  select v_id, l.cat, l.amt, l.descr, 'item', (l.n - 1)::int
+    from unnest(v_cats, v_amts, v_descs) with ordinality as l(cat, amt, descr, n);
+
+  return v_id;
+end;
+$$;
+
+create function public.update_transaction_with_lines(
+  p_id uuid,
+  p_wallet_id uuid,
+  p_occurred_at timestamptz,
+  p_lines jsonb default '[]'::jsonb,
+  p_to_wallet_id uuid default null,
+  p_amount bigint default null,
+  p_merchant_or_party text default null,
+  p_note text default null
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_row public.transactions;
+  v_el jsonb;
+  v_idx int := 0;
+  v_cats uuid[] := '{}';
+  v_amts bigint[] := '{}';
+  v_descs text[] := '{}';
+  v_cat uuid;
+  v_amt numeric;
+  v_total bigint;
+begin
+  -- Parse and validate the lines (same rules as create_transaction_with_lines).
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then
+    raise exception using errcode = '22023', message = 'p_lines must be a JSON array';
+  end if;
+  for v_el in select e from jsonb_array_elements(p_lines) as e loop
+    v_idx := v_idx + 1;
+    if jsonb_typeof(v_el) <> 'object' then
+      raise exception using errcode = '22023', message = format('Line %s must be an object', v_idx);
+    end if;
+    if jsonb_typeof(v_el -> 'category_id') is distinct from 'string' then
+      raise exception using errcode = '22023', message = format('Line %s needs a category_id', v_idx);
+    end if;
+    begin
+      v_cat := (v_el ->> 'category_id')::uuid;
+    exception when invalid_text_representation then
+      raise exception using errcode = '22023', message = format('Line %s has an invalid category_id', v_idx);
+    end;
+    if jsonb_typeof(v_el -> 'amount') is distinct from 'number' then
+      raise exception using errcode = '22023', message = format('Line %s needs an integer amount', v_idx);
+    end if;
+    v_amt := (v_el ->> 'amount')::numeric;
+    if v_amt <> trunc(v_amt) then
+      raise exception using errcode = '22023', message = format('Line %s amount must be an integer', v_idx);
+    end if;
+    if v_amt <= 0 then
+      raise exception using errcode = 'DS303', message = format('Line %s amount must be greater than zero', v_idx);
+    end if;
+    if jsonb_typeof(v_el -> 'description') not in ('string', 'null') and v_el ? 'description' then
+      raise exception using errcode = '22023', message = format('Line %s description must be text', v_idx);
+    end if;
+    v_cats := v_cats || v_cat;
+    v_amts := v_amts || v_amt::bigint;
+    v_descs := v_descs || nullif(btrim(v_el ->> 'description'), '');
+  end loop;
+
+  -- Lock the caller's row. type, source, extraction_id and reference_no stay as they are.
+  select * into v_row
+    from public.transactions t
+   where t.id = p_id and t.user_id = auth.uid()
+     for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'Transaction not found';
+  end if;
+
+  -- Shape rules per the existing type.
+  if v_row.type = 'transfer' then
+    if v_idx > 0 then
+      raise exception using errcode = 'DS302', message = 'A transfer cannot have lines';
+    end if;
+    if p_to_wallet_id is null or p_amount is null then
+      raise exception using errcode = '22023', message = 'A transfer needs a destination wallet and an amount';
+    end if;
+    if p_amount <= 0 then
+      raise exception using errcode = 'DS303', message = 'A transfer amount must be greater than zero';
+    end if;
+    v_total := p_amount;
+  else
+    if p_to_wallet_id is not null or p_amount is not null then
+      raise exception using errcode = '22023', message = 'Only a transfer takes a destination wallet or an amount';
+    end if;
+    if v_idx = 0 then
+      raise exception using errcode = 'DS301', message = 'An expense or income needs at least one line';
+    end if;
+    v_total := (select sum(a) from unnest(v_amts) as a);
+  end if;
+
+  -- An archived wallet may stay; choosing one newly is not allowed.
+  if exists (
+    select 1 from public.wallets w
+     where w.archived
+       and ((w.id = p_wallet_id and w.id is distinct from v_row.wallet_id)
+         or (w.id = p_to_wallet_id and w.id is distinct from v_row.to_wallet_id))
+  ) then
+    raise exception using errcode = 'DS101', message = 'An archived wallet cannot be newly chosen';
+  end if;
+  -- An archived category may stay only if it is already on this transaction.
+  if exists (
+    select 1 from public.categories c
+     where c.id = any (v_cats) and c.archived
+       and not exists (
+         select 1 from public.transaction_lines l
+          where l.transaction_id = p_id and l.category_id = c.id)
+  ) then
+    raise exception using errcode = 'DS202', message = 'An archived category cannot be newly chosen';
+  end if;
+
+  update public.transactions
+     set wallet_id = p_wallet_id,
+         to_wallet_id = p_to_wallet_id,
+         occurred_at = p_occurred_at,
+         total_amount = v_total,
+         merchant_or_party = nullif(btrim(p_merchant_or_party), ''),
+         note = nullif(btrim(p_note), ''),
+         updated_at = now()
+   where id = p_id;
+
+  delete from public.transaction_lines where transaction_id = p_id;
+  insert into public.transaction_lines
+    (transaction_id, category_id, amount, description, line_kind, sort_order)
+  select p_id, l.cat, l.amt, l.descr, 'item', (l.n - 1)::int
+    from unnest(v_cats, v_amts, v_descs) with ordinality as l(cat, amt, descr, n);
+end;
+$$;
+
+revoke all on function public.create_transaction_with_lines(
+  public.transaction_type, uuid, timestamptz, jsonb, uuid, bigint, text, text) from public, anon;
+revoke all on function public.update_transaction_with_lines(
+  uuid, uuid, timestamptz, jsonb, uuid, bigint, text, text) from public, anon;
+grant execute on function public.create_transaction_with_lines(
+  public.transaction_type, uuid, timestamptz, jsonb, uuid, bigint, text, text) to authenticated;
+grant execute on function public.update_transaction_with_lines(
+  uuid, uuid, timestamptz, jsonb, uuid, bigint, text, text) to authenticated;
