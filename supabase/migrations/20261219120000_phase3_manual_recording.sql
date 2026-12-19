@@ -684,3 +684,55 @@ grant execute on function public.create_transaction_with_lines(
   public.transaction_type, uuid, timestamptz, jsonb, uuid, bigint, text, text) to authenticated;
 grant execute on function public.update_transaction_with_lines(
   uuid, uuid, timestamptz, jsonb, uuid, bigint, text, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Read model
+-- ---------------------------------------------------------------------------
+-- Wallet balances: opening_balance plus the effect of every transaction dated at
+-- or after that wallet's own opening_balance_at. A transfer is evaluated per
+-- side: it leaves the source wallet and enters the destination wallet, each
+-- checked against its own opening date. Archived wallets stay in the view.
+-- security_invoker makes RLS apply as the caller. sum() returns numeric, so the
+-- result is cast back to bigint.
+create view public.v_wallet_balances with (security_invoker = true) as
+select
+  w.id as wallet_id,
+  w.name,
+  w.kind,
+  w.is_primary,
+  w.archived,
+  w.opening_balance,
+  w.opening_balance_at,
+  (w.opening_balance + coalesce((
+    select sum(
+      case
+        when t.type = 'income' and t.wallet_id = w.id then t.total_amount
+        when t.type = 'expense' and t.wallet_id = w.id then -t.total_amount
+        when t.type = 'transfer' and t.wallet_id = w.id then -t.total_amount
+        when t.type = 'transfer' and t.to_wallet_id = w.id then t.total_amount
+        else 0
+      end)
+      from public.transactions t
+     where (t.wallet_id = w.id or t.to_wallet_id = w.id)
+       and t.occurred_at >= w.opening_balance_at
+  ), 0))::bigint as balance
+from public.wallets w;
+
+revoke all on public.v_wallet_balances from public, anon;
+grant select on public.v_wallet_balances to authenticated;
+
+-- Total of expense transactions in the half-open range [p_from, p_to); 0 if none.
+-- Runs as the caller, so RLS limits it to the caller's own transactions.
+create function public.expense_total_between(p_from timestamptz, p_to timestamptz)
+returns bigint
+language sql stable security invoker set search_path = ''
+as $$
+  select coalesce(sum(t.total_amount), 0)::bigint
+    from public.transactions t
+   where t.type = 'expense'
+     and t.occurred_at >= p_from
+     and t.occurred_at < p_to;
+$$;
+
+revoke all on function public.expense_total_between(timestamptz, timestamptz) from public, anon;
+grant execute on function public.expense_total_between(timestamptz, timestamptz) to authenticated;
