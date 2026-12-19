@@ -1,6 +1,6 @@
 # Desain Fase 3: Pencatatan manual
 
-Tanggal: 2026-12-19 · Status: draf, menunggu persetujuan user · Ukuran: proyek (3 bagian)
+Tanggal: 2026-12-19 · Status: menunggu persetujuan user · Ukuran: proyek (3 bagian)
 
 Dasar: `PLAN.md` (Bagian 6, 7A, 7E, 9, 10 Fase 3), `CLAUDE.md`, keputusan D3 dan D5 (2026-12-19),
 dan percakapan 19 Desember 2026.
@@ -22,7 +22,7 @@ dibayar dari satu dompet.
 2. **Gate Scan** (D3 + PLAN 7A): tombol Scan terkunci dengan ajakan "Buat dompet dulu" bila tidak ada
    dompet aktif, atau "Buat kategori dulu" bila tidak ada kategori pengeluaran aktif. Bila keduanya
    ada, Scan menampilkan "Segera hadir" (fitur scan dibuat di Fase 4).
-3. **Dompet**: buat/ubah (nama, jenis, saldo awal), arsip/pulihkan, hapus bila belum pernah dipakai,
+3. **Dompet**: buat/ubah (nama, jenis, saldo awal **per tanggal**), arsip/pulihkan, hapus bila belum pernah dipakai,
    **dompet utama**, saldo dihitung otomatis.
 4. **Kategori**: pohon induk > sub (maks. 2 level, sudah dijaga di Fase 1), buat/ubah, ikon dan warna
    dari pilihan yang disediakan, urutan, arsip/pulihkan, hapus bila belum dipakai, tambah dari
@@ -94,6 +94,11 @@ mengubah tabel, form, dan rumus saldo untuk kasus yang jarang (user).
 **Pilihan awal dompet di form (dipilih): dompet utama** yang ditandai user, bukan "terakhir dipakai"
 (user: BCA dompet utama).
 
+**Arti saldo awal (dipilih user): saldo per tanggal.** User mengisi saldo yang ia lihat saat membuat
+dompet; transaksi sebelum waktu itu tetap tercatat tetapi tidak mengubah saldo. Alternatif yang ditolak:
+(b) saldo awal = saldo sebelum transaksi pertama, sehingga user harus mencari saldo lama di mutasi
+bila ingin mencatat transaksi mundur; (c) tidak mencatat transaksi lama sama sekali.
+
 ## 7. Desain
 
 ### 7.1 Bagian 1 — Database (satu migrasi baru + tes pgTAP)
@@ -109,6 +114,10 @@ mengubah tabel, form, dan rumus saldo untuk kasus yang jarang (user).
 
 **Dompet**
 
+- Kolom baru `wallets.opening_balance_at timestamptz not null default now()`: waktu saat saldo awal
+  berlaku. Transaksi dengan `occurred_at` sebelum waktu ini tidak dihitung ke saldo dompet itu, tetapi
+  tetap muncul di Riwayat dan ikut total pengeluaran/pemasukan bulanan. Dompet yang sudah ada (bila
+  ada) mendapat `created_at`-nya sebagai nilai.
 - Dompet yang sudah dipakai transaksi tidak bisa dihapus (FK yang ada sudah menolak), hanya diarsipkan.
 - Dompet arsip tidak boleh dipakai untuk transaksi **baru** (sebagai sumber maupun tujuan). Transaksi
   lama yang memakainya tetap utuh dan tetap bisa diubah tanpa mengganti dompetnya.
@@ -143,13 +152,18 @@ mengubah tabel, form, dan rumus saldo untuk kasus yang jarang (user).
 **View dan fungsi baca** (security invoker, hanya data user sendiri)
 
 - `v_wallet_balances`: per dompet, saldo = saldo awal + pemasukan − pengeluaran − pindah keluar +
-  pindah masuk. Dompet arsip tetap punya saldo (ditampilkan di bagian arsip).
+  pindah masuk, hanya dari transaksi dengan `occurred_at` ≥ `opening_balance_at` dompet itu. Pindah
+  dana dinilai per dompet: bisa terhitung di dompet tujuan tetapi tidak di dompet asal, bila waktunya
+  berada di antara kedua `opening_balance_at`. Transaksi bertanggal di masa depan ikut dihitung. Dompet
+  arsip tetap punya saldo (ditampilkan di bagian arsip).
 - Total pengeluaran dalam rentang waktu (untuk "bulan ini" di Beranda). Rentang bulan dihitung di
   aplikasi dari zona waktu perangkat dan dikirim sebagai rentang `timestamptz`.
 
 **Tes pgTAP** di `supabase/tests/database/` untuk setiap aturan di atas, plus: RPC dan view tidak
 membocorkan/menerima data user lain; transaksi dengan total ≠ baris ditolak; pindah dana dengan baris
-ditolak; kategori salah jenis ditolak; dompet/kategori arsip ditolak untuk transaksi baru.
+ditolak; kategori salah jenis ditolak; dompet/kategori arsip ditolak untuk transaksi baru; transaksi
+sebelum `opening_balance_at` tidak mengubah saldo; mengganti dompet sebuah transaksi memindahkan
+efeknya ke dompet baru.
 
 ### 7.2 Bagian 2 — Onboarding, Dompet, Kategori, gate
 
@@ -162,7 +176,9 @@ yang bisa dites, seperti `authRedirect` sekarang.
 Beranda dan Riwayat.
 
 **Layar Dompet.** Daftar dompet aktif dengan saldo dan tanda bintang dompet utama; bagian "Diarsipkan"
-yang tertutup secara default. Buat/ubah: nama, jenis (Bank / E-wallet / Tunai / Lainnya), saldo awal.
+yang tertutup secara default. Buat/ubah: nama, jenis (Bank / E-wallet / Tunai / Lainnya), saldo saat ini, dan "per tanggal" (tanggal +
+jam, default sekarang; teks bantu: "Isi saldo yang kamu lihat di aplikasi bank/e-wallet saat ini.
+Transaksi sebelum waktu ini tidak mengubah saldo.").
 Aksi: Jadikan dompet utama, Arsipkan/Pulihkan, Hapus (hanya bila belum dipakai; selain itu tawarkan
 Arsipkan). Pesan penolakan dari database diterjemahkan ke kalimat Indonesia yang jelas (mis. "Dompet
 utama tidak bisa diarsipkan. Jadikan dompet lain sebagai utama dulu.").
@@ -232,6 +248,7 @@ menyimpan/menghapus, data yang terkait (saldo, riwayat, Beranda) dimuat ulang.
 
 Dari PLAN.md: semua jenis transaksi bisa dicatat; saldo dompet benar; kategori pengeluaran terakhir
 tidak bisa dihapus; scan terkunci tanpa kategori. Ditambah: scan terkunci tanpa dompet aktif (D3);
+transaksi sebelum waktu saldo awal tidak memotong saldo dua kali;
 dompet transaksi bisa diganti dan saldo kedua dompet menyesuaikan; dompet utama jadi pilihan awal;
 semua tes (pgTAP, `flutter analyze`, `flutter test`, `deno task test`) lolos; user mencoba di HP/emulator
 dan mengonfirmasi.
