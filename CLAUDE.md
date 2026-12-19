@@ -37,10 +37,13 @@ D1, D2, D6, D8 belum dijawab.
 
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
 - `supabase/migrations/` — skema Postgres + RLS.
-- `supabase/tests/database/` — tes pgTAP (RLS, constraint).
+- `supabase/tests/database/` — tes pgTAP (RLS, constraint, dan aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`).
+- Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
 - `supabase/functions/extract-document/` — schema, prompt, normalisasi, validasi, klien Gemini dan Groq (Deno). Dipakai bersama oleh Edge Function dan eval.
 - `tools/eval/` — evaluasi akurasi model AI (`dataset/` dan `out/` di-.gitignore: data pribadi).
 - `docs/` — panduan setup.
+
+Kode error database `DSxxx` tercantum di header migrasi Fase 3 dan PLAN.md §6 (aplikasi menerjemahkannya ke Bahasa Indonesia).
 
 ## Perintah
 

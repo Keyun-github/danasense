@@ -230,6 +230,56 @@ Views untuk laporan (security invoker):
 - `v_monthly_expense_by_category` — total per kategori per bulan, termasuk roll-up sub-kategori ke induk.
 - `v_budget_progress` — budget vs realisasi per kategori per bulan.
 
+### Aturan Fase 3 (ditambahkan 2026-12-19)
+
+Diterapkan di `supabase/migrations/20261219120000_phase3_manual_recording.sql`; tes di `supabase/tests/database/`.
+
+**Dompet** — kolom baru:
+
+- `is_primary boolean not null default false`: maksimal satu dompet utama per user (partial unique index). Dompet aktif pertama otomatis jadi utama. Dompet utama tidak bisa diarsipkan/dihapus oleh user (pindahkan dulu lewat `set_primary_wallet`), dan dompet terarsip tidak bisa jadi utama.
+- `opening_balance_at timestamptz not null default now()`: tanggal saldo awal. Hanya transaksi dengan `occurred_at >= opening_balance_at` yang memengaruhi saldo dompet itu.
+- Dompet terarsip tidak bisa jadi sumber/tujuan transaksi baru (atau dipilih baru saat edit).
+
+**Kategori:**
+
+- Kategori pengeluaran aktif terakhir tidak bisa diarsipkan, dihapus, atau diganti tipenya.
+- Mengarsipkan induk ikut mengarsipkan semua sub-kategorinya (cascade).
+- Sub-kategori aktif tidak boleh berada di bawah induk terarsip.
+- Kategori yang sudah dipakai baris transaksi tidak bisa ganti tipe; kategori terarsip tidak bisa dipilih untuk baris baru (baris lama yang sudah memakainya tetap boleh).
+
+**Transaksi:**
+
+- `expense`/`income` wajib punya baris, dan jumlah `amount` baris = `total_amount` (deferred constraint trigger). Tipe kategori tiap baris = tipe transaksi.
+- `transfer` tidak punya baris dan `total_amount` > 0. Baris manual juga harus > 0.
+- `type` transaksi tidak bisa diubah setelah dibuat.
+
+**Fungsi dan view** (semua security invoker, RLS berlaku sebagai pemanggil):
+
+- `create_transaction_with_lines(p_type, p_wallet_id, p_occurred_at, p_lines jsonb, p_to_wallet_id, p_amount, p_merchant_or_party, p_note) returns uuid` — insert header + baris secara atomik. `p_lines` adalah array JSON `{category_id, amount, description?}`; untuk `transfer`, jumlah diambil dari `p_amount`.
+- `update_transaction_with_lines(p_id, p_wallet_id, p_occurred_at, p_lines, p_to_wallet_id, p_amount, p_merchant_or_party, p_note) returns void` — mengganti header dan seluruh baris secara atomik; tipe tidak berubah.
+- `v_wallet_balances` — saldo per dompet (`balance` bigint) = `opening_balance` + efek transaksi sejak `opening_balance_at`; transfer dihitung per sisi. Dompet terarsip tetap muncul.
+- `expense_total_between(p_from, p_to) returns bigint` — total `expense` pada rentang `[p_from, p_to)`, 0 jika kosong.
+- `has_active_wallet() returns boolean` — gate scan (keputusan D3).
+- `set_primary_wallet(p_wallet_id) returns void` — memindahkan dompet utama secara atomik.
+- Schema `private` berisi helper RPC (`parse_manual_lines`, `check_manual_shape`); tidak diekspos lewat API.
+
+**Kode error** (SQLSTATE; pesan Inggris dari database, aplikasi menerjemahkannya ke Bahasa Indonesia):
+
+| Kode | Terjadi saat |
+| --- | --- |
+| `DS101` | Dompet terarsip jadi sumber/tujuan transaksi baru, atau baru dipilih saat edit |
+| `DS102` | User mengarsipkan/menghapus dompet utama, atau dompet terarsip dijadikan utama |
+| `DS201` | Kategori pengeluaran aktif terakhir akan berhenti jadi kategori pengeluaran aktif (arsip, hapus, ganti tipe) |
+| `DS202` | Kategori terarsip dipilih untuk baris yang belum memakainya |
+| `DS203` | Tipe kategori baris berbeda dari tipe transaksi, atau kategori yang sudah dipakai berganti tipe |
+| `DS204` | Sub-kategori aktif berada di bawah induk terarsip |
+| `DS301` | Expense/income tanpa baris, atau jumlah `amount` baris <> `total_amount` (deferred) |
+| `DS302` | Transfer punya baris |
+| `DS303` | Jumlah baris manual atau jumlah transfer <= 0 |
+| `DS304` | Update mengubah `type` transaksi |
+| `22023` | Argumen RPC salah bentuk (field hilang, transfer tanpa tujuan, `p_lines` bukan array) |
+| `P0002` | Transaksi/dompet target RPC tidak ada untuk pemanggil |
+
 ## 7. Alur pengguna
 
 ### A. Onboarding + gate kategori
