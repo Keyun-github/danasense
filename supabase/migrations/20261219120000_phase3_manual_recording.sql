@@ -165,3 +165,113 @@ $$;
 
 revoke all on function public.has_active_wallet() from public, anon;
 grant execute on function public.has_active_wallet() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Categories
+-- ---------------------------------------------------------------------------
+-- Guards on insert/update. Trigger names sort after Phase 1's categories_check_*,
+-- so their 23514/42501 checks still win.
+--   DS201: the last active expense category stops being one (archive, type change)
+--   DS203: a category used on a transaction line changes type
+--   DS204: an active sub-category would sit under an archived parent
+-- Runs as the caller: RLS limits the lookups to the caller's own rows, and the
+-- user_id filters keep the checks per user for admin sessions.
+create function public.categories_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    if old.type = 'expense' and not old.archived
+       and (new.archived or new.type <> 'expense')
+       and not exists (
+         select 1 from public.categories c
+          where c.user_id = new.user_id
+            and c.type = 'expense'
+            and not c.archived
+            and c.id <> new.id
+       ) then
+      raise exception using errcode = 'DS201',
+        message = 'The last active expense category cannot be archived or change type';
+    end if;
+
+    if new.type <> old.type
+       and exists (
+         select 1 from public.transaction_lines l where l.category_id = new.id
+       ) then
+      raise exception using errcode = 'DS203',
+        message = 'A category used on a transaction cannot change type';
+    end if;
+  end if;
+
+  if not new.archived and new.parent_id is not null
+     and exists (
+       select 1 from public.categories p
+        where p.id = new.parent_id and p.archived
+     ) then
+    raise exception using errcode = 'DS204',
+      message = 'An active sub-category cannot be under an archived parent';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger categories_guard
+  before insert or update of archived, type, parent_id on public.categories
+  for each row execute function public.categories_guard();
+
+-- The last active expense category cannot be deleted by a signed-in user. An
+-- admin or an auth-user cascade has no JWT (auth.uid() is null) and must pass.
+create function public.categories_guard_delete()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null
+     and old.type = 'expense' and not old.archived
+     and not exists (
+       select 1 from public.categories c
+        where c.user_id = old.user_id
+          and c.type = 'expense'
+          and not c.archived
+          and c.id <> old.id
+     ) then
+    raise exception using errcode = 'DS201',
+      message = 'The last active expense category cannot be deleted';
+  end if;
+  return old;
+end;
+$$;
+
+create trigger categories_guard_delete
+  before delete on public.categories
+  for each row execute function public.categories_guard_delete();
+
+-- Archiving a top-level category archives its sub-categories in one update. Each
+-- sub-category goes through categories_guard, so when that would archive the
+-- last active expense category the whole statement (parent included) fails.
+create function public.categories_archive_children()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.parent_id is null and new.archived and not old.archived then
+    update public.categories
+       set archived = true
+     where parent_id = new.id and not archived;
+  end if;
+  return null;
+end;
+$$;
+
+create trigger categories_archive_children
+  after update of archived on public.categories
+  for each row execute function public.categories_archive_children();
+
+revoke all on function public.categories_guard() from public, anon, authenticated;
+revoke all on function public.categories_guard_delete() from public, anon, authenticated;
+revoke all on function public.categories_archive_children() from public, anon, authenticated;
