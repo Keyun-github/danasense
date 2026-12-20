@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(44);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -351,6 +351,66 @@ $$, 'P0002', null, 'update of another user''s transaction is rejected');
 select throws_ok($$
   delete from public.wallets where id = 'a0000000-0000-0000-0000-00000000000c'
 $$, '23503', null, 'a used wallet cannot be deleted');
+
+-- ---------------------------------------------------------------------------
+-- Repeating a create with the same p_id (a retry after a lost reply)
+-- ---------------------------------------------------------------------------
+set constraints all deferred;
+select is(public.create_transaction_with_lines(
+    'expense', 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000002", "amount": 10000}]'::jsonb,
+    p_id => 'a2000000-0000-0000-0000-000000000001'),
+  'a2000000-0000-0000-0000-000000000001'::uuid, 'create uses the given id');
+set constraints all immediate;
+set constraints all deferred;
+
+select is(public.create_transaction_with_lines(
+    'expense', 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000002", "amount": 10000}]'::jsonb,
+    p_id => 'a2000000-0000-0000-0000-000000000001'),
+  'a2000000-0000-0000-0000-000000000001'::uuid, 'repeating the create returns the same id');
+set constraints all immediate;
+set constraints all deferred;
+
+select is(
+  (select count(distinct t.id) || '/' || count(l.id)
+     from public.transactions t
+     join public.transaction_lines l on l.transaction_id = t.id
+    where t.id = 'a2000000-0000-0000-0000-000000000001'),
+  '1/1', 'repeating the create leaves one transaction with one line');
+
+select public.create_transaction_with_lines(
+  'expense', 'a0000000-0000-0000-0000-00000000000b', now(),
+  '[{"category_id": "a1000000-0000-0000-0000-000000000002", "amount": 12000}]'::jsonb,
+  p_id => 'a2000000-0000-0000-0000-000000000001');
+set constraints all immediate;
+set constraints all deferred;
+select is(
+  (select total_amount || '/' || wallet_id from public.transactions
+    where id = 'a2000000-0000-0000-0000-000000000001'),
+  '12000/a0000000-0000-0000-0000-00000000000b',
+  'repeating the create with other values keeps the latest ones');
+
+select throws_ok($$
+  select public.create_transaction_with_lines(
+    'income', 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000005", "amount": 12000}]'::jsonb,
+    p_id => 'a2000000-0000-0000-0000-000000000001')
+$$, 'DS304', null, 'repeating the create as another type is rejected');
+
+select throws_ok($$
+  select public.create_transaction_with_lines(
+    'expense', 'a0000000-0000-0000-0000-00000000000a', now(),
+    '[{"category_id": "a1000000-0000-0000-0000-000000000002", "amount": 1000}]'::jsonb,
+    p_id => current_setting('test.b_tx')::uuid)
+$$, '23505', null, 'an id that belongs to another user is rejected');
+
+select ok(
+  (select count(*) = 1 and not bool_or(has_function_privilege('anon', p.oid, 'execute'))
+     from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname = 'create_transaction_with_lines'),
+  'there is one create function, and anon cannot call it');
 
 -- ---------------------------------------------------------------------------
 -- Owner checks as user B

@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(34);
+select plan(37);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -144,6 +144,16 @@ select is(public.expense_total_between('2026-11-01+07', '2026-12-01+07'), 1000::
   'November total counts the expense (half-open range)');
 select is(pg_temp.bal('Tunai'), -43000::bigint,
   'an expense before the wallet opening does not change the balance');
+
+select lives_ok($$
+  set constraints all deferred;
+  select public.create_transaction_with_lines(
+    'transfer', 'a0000000-0000-0000-0000-00000000000a', '2026-12-20 09:00+07',
+    '[]'::jsonb, 'a0000000-0000-0000-0000-00000000000c', 10000);
+  set constraints all immediate
+$$, 'create transfer 10000 BCA to Tunai, after both openings');
+select is(pg_temp.bal('BCA'), 940000::bigint, 'a transfer lowers the source balance');
+select is(pg_temp.bal('Tunai'), -33000::bigint, 'a transfer raises the destination balance');
 
 -- ---------------------------------------------------------------------------
 -- Archived wallets, types
