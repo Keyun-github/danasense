@@ -255,7 +255,7 @@ Diterapkan di `supabase/migrations/20261219122653_phase3_manual_recording.sql`; 
 
 **Fungsi dan view** (semua security invoker, RLS berlaku sebagai pemanggil):
 
-- `create_transaction_with_lines(p_type, p_wallet_id, p_occurred_at, p_lines jsonb, p_to_wallet_id, p_amount, p_merchant_or_party, p_note) returns uuid` — insert header + baris secara atomik. `p_lines` adalah array JSON `{category_id, amount, description?}`; untuk `transfer`, jumlah diambil dari `p_amount`.
+- `create_transaction_with_lines(p_type, p_wallet_id, p_occurred_at, p_lines jsonb, p_to_wallet_id, p_amount, p_merchant_or_party, p_note, p_id) returns uuid` — insert header + baris secara atomik. `p_lines` adalah array JSON `{category_id, amount, description?}`; untuk `transfer`, jumlah diambil dari `p_amount`. `p_id` (opsional) adalah ID dari aplikasi: memanggil ulang dengan ID yang sama memperbarui transaksi itu, bukan mencatat yang kedua (`20261220051234_idempotent_create_transaction.sql`).
 - `update_transaction_with_lines(p_id, p_wallet_id, p_occurred_at, p_lines, p_to_wallet_id, p_amount, p_merchant_or_party, p_note) returns void` — mengganti header dan seluruh baris secara atomik; tipe tidak berubah.
 - `v_wallet_balances` — saldo per dompet (`balance` bigint) = `opening_balance` + efek transaksi sejak `opening_balance_at`; transfer dihitung per sisi. Dompet terarsip tetap muncul.
 - `expense_total_between(p_from, p_to) returns bigint` — total `expense` pada rentang `[p_from, p_to)`, 0 jika kosong.
@@ -277,7 +277,7 @@ Diterapkan di `supabase/migrations/20261219122653_phase3_manual_recording.sql`; 
 | `DS301` | Expense/income tanpa baris, atau jumlah `amount` baris <> `total_amount` (deferred) |
 | `DS302` | Transfer punya baris |
 | `DS303` | Jumlah baris manual atau jumlah transfer <= 0 |
-| `DS304` | Update mengubah `type` transaksi |
+| `DS304` | Update, atau create ulang dengan `p_id` yang sama, mengubah `type` transaksi |
 | `22023` | Argumen RPC salah bentuk (field hilang, transfer tanpa tujuan, `p_lines` bukan array) |
 | `P0002` | Transaksi/dompet target RPC tidak ada untuk pemanggil |
 
@@ -446,10 +446,10 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - **Selesai jika**: target D7 tercapai; hasil dan model terpilih dicatat di `tools/eval/RESULTS.md`.
 
 ### Fase 3 — Inti pencatatan manual
-- [ ] Tanya D3 dan D5.
-- [ ] CRUD dompet, kategori (+ sub-kategori, arsip, template), gate kategori.
-- [ ] RPC `create_transaction_with_lines`; form manual pengeluaran/pemasukan dengan split; pindah dana; riwayat.
-- [ ] Isi setiap layar dibatasi lebar maksimum (±720 dp) dan diletakkan di tengah, supaya tetap rapi bila nanti dibuka di layar lebar (ditambahkan 2026-12-19).
+- [x] Tanya D3 dan D5.
+- [x] CRUD dompet, kategori (+ sub-kategori, arsip, template), gate kategori.
+- [x] RPC `create_transaction_with_lines`; form manual pengeluaran/pemasukan dengan split; pindah dana; riwayat.
+- [x] Isi setiap layar dibatasi lebar maksimum (±720 dp) dan diletakkan di tengah, supaya tetap rapi bila nanti dibuka di layar lebar (ditambahkan 2026-12-19).
 - **Selesai jika**: semua jenis transaksi bisa dicatat, saldo dompet benar, kategori pengeluaran terakhir tidak bisa dihapus, scan terkunci tanpa kategori.
 
 ### Fase 4 — Scan struk
