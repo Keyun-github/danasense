@@ -31,6 +31,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Temperature Groq Qwen (2026-12-19) | Tetap `0` untuk eval (hasil bisa diulang), walau kartu model Groq/Qwen menyarankan ±0,7 untuk mode tanpa berpikir. Ditinjau lagi kalau eval menunjukkan jawaban berulang atau terpotong |
 | — | Mode desktop / layar lebar (2026-12-19) | Ditunda sampai setelah v1 (Fase 6), hanya untuk melihat catatan keuangan dan grafik pengeluaran bulan ini per kategori; bentuk (web/desktop) diputuskan nanti. Mulai Fase 3, isi layar dibatasi lebar maksimum ±720 dp |
 | — | Simpan ulang transaksi (2026-12-20) | Tidak boleh mencatat dua kali: aplikasi mengirim ID transaksi (`p_id`) dan database memperbarui transaksi yang sudah ada |
+| — | Tampilan (2026-12-20) | Bahasa desain Apple gaya kaca, aksen Netral, terang/gelap ikut HP, latar gradasi dua warna senada; tata ulang tampilan (cara A), dikirim dua bagian. Lihat `docs/superpowers/specs/2026-12-20-desain-ui-kaca-design.md` |
 
 D1, D2, D6, D8 belum dijawab.
 
@@ -38,6 +39,9 @@ D1, D2, D6, D8 belum dijawab.
 
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
 - `app/lib/core/` — format rupiah, tanggal, pesan error Bahasa Indonesia (`errors.dart`), dan `ContentWidth` (batas lebar isi layar).
+- `app/lib/core/theme/` — tema terang/gelap dari token desain kaca (`AppColors`, `AppTypography`, `buildAppTheme`).
+- `app/lib/core/widgets/glass/` — komponen kaca bersama (permukaan kaca, latar gradasi, menu kaca, chip filter, judul besar).
+- `app/assets/fonts/inter/` — font Inter 4.1, lisensi SIL OFL 1.1.
 - `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions.
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint, dan aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`).
