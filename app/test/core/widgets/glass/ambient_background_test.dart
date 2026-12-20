@@ -56,4 +56,21 @@ void main() {
     await tester.tap(find.text('Uji'));
     expect(taps, 1);
   });
+
+  testWidgets('the glows hold full strength to 45% then fade to nothing', (
+    tester,
+  ) async {
+    await pumpThemed(tester, const AmbientBackground(child: SizedBox.expand()));
+    final mask = AmbientBackground.fadeMask;
+    expect(mask.colors, [
+      const Color(0xFFFFFFFF),
+      const Color(0xFFFFFFFF),
+      const Color(0x00FFFFFF),
+    ]);
+    expect(mask.stops, [0, 0.45, 1]);
+    expect(
+      tester.widget<ShaderMask>(find.byType(ShaderMask)).blendMode,
+      BlendMode.dstIn,
+    );
+  });
 }

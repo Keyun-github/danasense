@@ -9,6 +9,15 @@ class AmbientBackground extends StatelessWidget {
 
   final Widget child;
 
+  /// Fades the glows out to the canvas (spec §6.2).
+  @visibleForTesting
+  static const fadeMask = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+    stops: [0, 0.45, 1],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -25,12 +34,7 @@ class AmbientBackground extends StatelessWidget {
             child: IgnorePointer(
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
-                shaderCallback: (rect) => const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-                  stops: [0, 1],
-                ).createShader(rect),
+                shaderCallback: (rect) => fadeMask.createShader(rect),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
