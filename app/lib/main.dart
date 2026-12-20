@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/config.dart';
+import 'core/theme/font_licenses.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/categories/data/category_repository.dart';
 import 'features/categories/data/supabase_category_repository.dart';
@@ -16,6 +18,8 @@ import 'features/wallets/data/wallet_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await initializeDateFormatting('id_ID');
 
   final config = AppConfig.fromEnvironment();

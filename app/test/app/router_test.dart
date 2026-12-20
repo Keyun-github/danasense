@@ -1,6 +1,7 @@
 import 'package:danasense/app/router.dart';
 import 'package:danasense/app/setup_status.dart';
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/content_width.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_category_repository.dart';
 import '../helpers/fake_wallet_repository.dart';
 import '../helpers/fixtures.dart';
+import '../helpers/theme_harness.dart';
 
 void main() {
   group('appRedirect', () {
@@ -213,5 +215,21 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.text('Masuk sebagai pemilik@contoh.id'), findsOneWidget);
+  });
+
+  testWidgets('the theme follows a dark phone', (tester) async {
+    useDarkMode(tester);
+    await pumpApp(tester, wallets: someWallet(), categories: someCategory());
+    final context = tester.element(find.byType(NavigationBar));
+    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(AppColors.of(context), AppColors.dark);
+  });
+
+  testWidgets('and a light phone', (tester) async {
+    await pumpApp(tester, wallets: someWallet(), categories: someCategory());
+    expect(
+      AppColors.of(tester.element(find.byType(NavigationBar))),
+      AppColors.light,
+    );
   });
 }

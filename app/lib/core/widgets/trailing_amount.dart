@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_typography.dart';
+
 /// An amount at the end of a list row. Shrinks huge amounts and large fonts
 /// instead of pushing the name out of the row.
 class TrailingAmount extends StatelessWidget {
@@ -18,7 +20,8 @@ class TrailingAmount extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           text,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
+          style: AppTypography.money(Theme.of(context).textTheme.bodyLarge!)
+              .copyWith(color: color),
         ),
       ),
     );
