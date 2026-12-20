@@ -16,6 +16,7 @@ void main() {
     int? selected,
     bool destructiveLast = false,
     bool settle = true,
+    List<GlassMenuItem<int>>? custom,
   }) async {
     result = null;
     final key = GlobalKey();
@@ -38,32 +39,34 @@ void main() {
                   result = await showGlassMenu<int>(
                     context,
                     anchor: anchorRect,
-                    items: [
-                      if (count == 2) ...[
-                        GlassMenuItem(
-                          value: 1,
-                          label: 'Satu',
-                          selected: selected == 1,
-                        ),
-                        GlassMenuItem(
-                          value: 2,
-                          label: 'Dua',
-                          selected: selected == 2,
-                        ),
-                      ] else
-                        for (var i = 0; i < count; i++)
-                          GlassMenuItem(
-                            value: i,
-                            label: 'Item $i',
-                            selected: selected == i,
-                          ),
-                      if (destructiveLast)
-                        const GlassMenuItem(
-                          value: -1,
-                          label: 'Hapus',
-                          destructive: true,
-                        ),
-                    ],
+                    items:
+                        custom ??
+                        [
+                          if (count == 2) ...[
+                            GlassMenuItem(
+                              value: 1,
+                              label: 'Satu',
+                              selected: selected == 1,
+                            ),
+                            GlassMenuItem(
+                              value: 2,
+                              label: 'Dua',
+                              selected: selected == 2,
+                            ),
+                          ] else
+                            for (var i = 0; i < count; i++)
+                              GlassMenuItem(
+                                value: i,
+                                label: 'Item $i',
+                                selected: selected == i,
+                              ),
+                          if (destructiveLast)
+                            const GlassMenuItem(
+                              value: -1,
+                              label: 'Hapus',
+                              destructive: true,
+                            ),
+                        ],
                   );
                 },
                 child: const Text('Buka'),
@@ -180,5 +183,64 @@ void main() {
           .every((f) => f.opacity.value == 1),
       isTrue,
     );
+  });
+
+  testWidgets('short labels give the minimum width of 220', (tester) async {
+    await open(tester, anchorAt: const Offset(200, 100));
+    expect(tester.getSize(find.byKey(const ValueKey('glass-menu'))).width, 220);
+  });
+
+  testWidgets('a longer label widens the panel, up to 320', (tester) async {
+    await open(
+      tester,
+      anchorAt: const Offset(200, 100),
+      custom: const [
+        GlassMenuItem(
+          value: 1,
+          label: 'Kebutuhan rumah tangga bulanan',
+          depth: 1,
+        ),
+      ],
+    );
+    final width = tester
+        .getSize(find.byKey(const ValueKey('glass-menu')))
+        .width;
+    expect(width, greaterThan(220));
+    expect(width, lessThanOrEqualTo(320));
+  });
+
+  testWidgets('a very long label stops at 320', (tester) async {
+    await open(
+      tester,
+      anchorAt: const Offset(200, 100),
+      custom: [GlassMenuItem(value: 1, label: 'Kebutuhan ' * 6)],
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('glass-menu'))).width, 320);
+  });
+
+  testWidgets('opening at the last item never overshoots the scroll extent', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      anchorAt: const Offset(200, 100),
+      count: 30,
+      selected: 29,
+      settle: false,
+    );
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const ValueKey('glass-menu')),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position().pixels, lessThanOrEqualTo(position().maxScrollExtent));
+    await tester.pumpAndSettle();
+    expect(position().pixels, position().maxScrollExtent);
+    final panel = tester.getRect(find.byKey(const ValueKey('glass-menu')));
+    expect(panel.contains(tester.getCenter(find.text('Item 29'))), isTrue);
   });
 }

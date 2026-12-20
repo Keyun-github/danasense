@@ -57,6 +57,7 @@ class GlassChoiceChip<T extends Object> extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      value: chosen?.label,
       enabled: enabled,
       excludeSemantics: true,
       onTap: enabled ? () => _open(context) : null,

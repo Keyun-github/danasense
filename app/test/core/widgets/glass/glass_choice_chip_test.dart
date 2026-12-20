@@ -100,4 +100,14 @@ void main() {
     await pumpChip(tester, value: '');
     expect(tester.getSize(find.byKey(const Key('chip'))).height, 48);
   });
+
+  testWidgets('announces its label and the chosen value', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpChip(tester, value: 'w2');
+    expect(
+      tester.getSemantics(find.byKey(const Key('chip'))),
+      isSemantics(label: 'Dompet', value: 'GoPay', isButton: true),
+    );
+    handle.dispose();
+  });
 }

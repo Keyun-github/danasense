@@ -91,9 +91,44 @@ class _GlassMenuRoute<T> extends PopupRoute<T> {
   ) {
     final media = MediaQuery.of(context);
     return CustomSingleChildLayout(
-      delegate: _MenuLayoutDelegate(anchor: anchor, padding: media.padding),
+      delegate: _MenuLayoutDelegate(
+        anchor: anchor,
+        padding: media.padding,
+        contentWidth: _contentWidth(context),
+      ),
       child: _MenuPanel<T>(items: items, header: header),
     );
+  }
+
+  /// The width the widest row needs. A selected row reserves room for its
+  /// check; unselected rows do not.
+  double _contentWidth(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final label = AppTypography.body;
+    final trailing = AppTypography.money(AppTypography.caption);
+    var widest = 0.0;
+    for (final item in items) {
+      var width = 16.0 + 20 * item.depth + measure(item.label, label) + 16;
+      if (item.trailing != null) {
+        width += 8 + measure(item.trailing!, trailing);
+      }
+      if (item.selected) width += 8 + 20;
+      widest = math.max(widest, width);
+    }
+    return widest;
   }
 
   @override
@@ -120,15 +155,23 @@ class _GlassMenuRoute<T> extends PopupRoute<T> {
 }
 
 class _MenuLayoutDelegate extends SingleChildLayoutDelegate {
-  _MenuLayoutDelegate({required this.anchor, required this.padding});
+  _MenuLayoutDelegate({
+    required this.anchor,
+    required this.padding,
+    required this.contentWidth,
+  });
 
   final Rect anchor;
   final EdgeInsets padding;
 
+  /// The width the widest row needs.
+  final double contentWidth;
+
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final maxWidth = math.max(0.0, math.min(320.0, constraints.maxWidth - 32));
-    final width = math.min(math.max(anchor.width, 220.0), maxWidth);
+    final minWidth = math.min(math.max(anchor.width, 220.0), maxWidth);
+    final width = contentWidth.clamp(minWidth, maxWidth);
     final maxHeight = math.max(
       0.0,
       math.min(
@@ -156,7 +199,9 @@ class _MenuLayoutDelegate extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_MenuLayoutDelegate old) =>
-      old.anchor != anchor || old.padding != padding;
+      old.anchor != anchor ||
+      old.padding != padding ||
+      old.contentWidth != contentWidth;
 }
 
 class _MenuPanel<T> extends StatefulWidget {
@@ -172,6 +217,8 @@ class _MenuPanel<T> extends StatefulWidget {
 class _MenuPanelState<T> extends State<_MenuPanel<T>> {
   ScrollController? _controller;
 
+  static const _listPadding = 6.0;
+
   double _itemExtent(BuildContext context) =>
       math.max(48, MediaQuery.textScalerOf(context).scale(22) + 16);
 
@@ -186,9 +233,6 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
     final colors = AppColors.of(context);
     final extent = _itemExtent(context);
     final selectedIndex = widget.items.indexWhere((item) => item.selected);
-    _controller ??= ScrollController(
-      initialScrollOffset: math.max(0, (selectedIndex - 2) * extent),
-    );
 
     return GlassSurface(
       key: const ValueKey('glass-menu'),
@@ -209,14 +253,31 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
               Divider(height: 1, thickness: 0.5, color: colors.separator),
             ],
             Flexible(
-              child: ListView.builder(
-                controller: _controller,
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                itemExtent: extent,
-                itemCount: widget.items.length,
-                itemBuilder: (context, index) =>
-                    _MenuItemRow<T>(item: widget.items[index]),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Never start past the real end of the list.
+                  final maxOffset = math.max(
+                    0.0,
+                    widget.items.length * extent +
+                        2 * _listPadding -
+                        constraints.maxHeight,
+                  );
+                  _controller ??= ScrollController(
+                    initialScrollOffset: math.min(
+                      math.max(0, (selectedIndex - 2) * extent),
+                      maxOffset,
+                    ),
+                  );
+                  return ListView.builder(
+                    controller: _controller,
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: _listPadding),
+                    itemExtent: extent,
+                    itemCount: widget.items.length,
+                    itemBuilder: (context, index) =>
+                        _MenuItemRow<T>(item: widget.items[index]),
+                  );
+                },
               ),
             ),
           ],
