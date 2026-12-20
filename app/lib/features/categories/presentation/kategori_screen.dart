@@ -82,7 +82,9 @@ class _CategoryList extends StatelessWidget {
     final archived = archivedOf(all, type);
     return ListView(
       // Keeps the last row clear of the floating button.
-      padding: const EdgeInsets.only(bottom: 88),
+      padding: EdgeInsets.only(
+        bottom: 88 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         for (final row in activeTree(all, type))
           _CategoryTile(all: all, category: row.category, row: row),

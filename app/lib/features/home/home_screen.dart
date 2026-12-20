@@ -50,7 +50,12 @@ class HomeScreen extends ConsumerWidget {
             // A page shorter than the screen can be pulled too.
             physics: const AlwaysScrollableScrollPhysics(),
             // Keeps the last row clear of the floating button.
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              88 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               _BalanceCard(wallets),
               const SizedBox(height: 8),
@@ -84,7 +89,7 @@ class _BalanceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -114,7 +119,7 @@ class _MonthExpenseCard extends ConsumerWidget {
     final expense = loaded.value;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

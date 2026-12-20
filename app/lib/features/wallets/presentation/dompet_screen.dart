@@ -31,7 +31,9 @@ class DompetScreen extends ConsumerWidget {
       body: ContentWidth(
         child: ListView(
           // Keeps the last row clear of the floating button.
-          padding: const EdgeInsets.only(bottom: 88),
+          padding: EdgeInsets.only(
+            bottom: 88 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             for (final wallet in wallets)
               if (!wallet.archived) _WalletTile(wallet),
