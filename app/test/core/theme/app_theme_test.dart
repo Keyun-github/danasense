@@ -62,6 +62,75 @@ void main() {
     );
   });
 
+  group('floating action button', () {
+    for (final brightness in Brightness.values) {
+      final c = brightness == Brightness.light
+          ? AppColors.light
+          : AppColors.dark;
+      test('${brightness.name}: opaque accent fill, onAccent glyph', () {
+        final fab = buildAppTheme(brightness).floatingActionButtonTheme;
+        expect(fab.backgroundColor, c.accent);
+        expect(fab.backgroundColor!.a, 1.0);
+        expect(fab.foregroundColor, c.onAccent);
+      });
+
+      testWidgets('${brightness.name}: a pumped extended FAB is opaque', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(brightness),
+            home: Scaffold(
+              floatingActionButton: FloatingActionButton.extended(
+                onPressed: () {},
+                label: const Text('Tambah'),
+              ),
+            ),
+          ),
+        );
+        final material = tester.widget<Material>(
+          find.descendant(
+            of: find.byType(FloatingActionButton),
+            matching: find.byType(Material),
+          ),
+        );
+        expect(material.color, c.accent);
+        expect(material.color!.a, 1.0);
+      });
+    }
+  });
+
+  group('segmented button', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    void check(Brightness brightness, AppColors c, double minContrast) {
+      final style = buildAppTheme(brightness).segmentedButtonTheme.style!;
+      final selected = style.backgroundColor!.resolve({WidgetState.selected})!;
+      final unselected = style.backgroundColor!.resolve({})!;
+      expect(selected, c.segmentSelected);
+      expect(unselected, c.segmentTrack);
+      expect(selected.a, 1.0);
+      final s = Color.alphaBlend(selected, c.canvas);
+      final u = Color.alphaBlend(unselected, c.canvas);
+      expect(s.computeLuminance(), greaterThan(u.computeLuminance()));
+      expect(contrast(s, u), greaterThanOrEqualTo(minContrast));
+    }
+
+    test('dark: the selected segment is visibly lighter', () {
+      expect(AppColors.dark.segmentSelected, const Color(0xFF636366));
+      check(Brightness.dark, AppColors.dark, 2.0);
+    });
+
+    test('light: the selected segment is visibly lighter', () {
+      expect(AppColors.light.segmentSelected, const Color(0xFFFFFFFF));
+      check(Brightness.light, AppColors.light, 1.2);
+    });
+  });
+
   testWidgets('the Inter license is registered', (tester) async {
     registerFontLicenses();
     final entries = await tester.runAsync(

@@ -44,6 +44,10 @@ class WalletFormScreen extends ConsumerWidget {
                 ),
               )
             : SingleChildScrollView(
+                // Edge to edge: keep Simpan clear of the system navigation bar.
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 child: WalletForm(
                   initial: wallet,
                   submitLabel: 'Simpan',

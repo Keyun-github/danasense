@@ -19,6 +19,10 @@ class OnboardingWalletScreen extends ConsumerWidget {
       ),
       body: ContentWidth(
         child: SingleChildScrollView(
+          // Edge to edge: keep Simpan clear of the system navigation bar.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
           child: Column(
             children: [
               const Padding(

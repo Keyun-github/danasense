@@ -123,6 +123,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 ),
               )
             : SingleChildScrollView(
+                // Edge to edge: keep Simpan clear of the system navigation bar.
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 child: AbsorbPointer(
                   absorbing: _busy,
                   child: TransactionForm(

@@ -1,3 +1,4 @@
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/glass/glass_surface.dart';
 import 'package:danasense/core/widgets/glass/grouped_section.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,5 +27,27 @@ void main() {
   testWidgets('one row has no separator', (tester) async {
     await pumpThemed(tester, const GroupedSection(children: [Text('A')]));
     expect(find.byType(Divider), findsNothing);
+  });
+
+  testWidgets('separators are hairlines normally', (tester) async {
+    await pumpThemed(
+      tester,
+      const GroupedSection(children: [Text('A'), Text('B')]),
+    );
+    final d = tester.widget<Divider>(find.byType(Divider));
+    expect(d.thickness, 0.5);
+    expect(d.color, isNull);
+  });
+
+  testWidgets('high contrast: separators are firmer', (tester) async {
+    useHighContrast(tester);
+    await pumpThemed(
+      tester,
+      const GroupedSection(children: [Text('A'), Text('B')]),
+    );
+    final d = tester.widget<Divider>(find.byType(Divider));
+    expect(d.thickness, 1);
+    expect(d.height, 1);
+    expect(d.color, AppColors.light.solidBorder);
   });
 }

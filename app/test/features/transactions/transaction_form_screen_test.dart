@@ -16,6 +16,7 @@ import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_transaction_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   final submit = find.widgetWithText(FilledButton, 'Simpan');
@@ -320,5 +321,18 @@ void main() {
     await tester.tap(find.text('Pindah dana'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Simpan scrolls clear of the system navigation bar', (
+    tester,
+  ) async {
+    useBottomInset(tester, 48);
+    await open(tester, Routes.transaksiBaru, size: const Size(400, 640));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(640 - 48));
   });
 }

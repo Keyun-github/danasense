@@ -1,7 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/widgets/content_width.dart';
 import '../core/widgets/glass/glass_surface.dart';
 
 /// The four main tabs with the floating glass bar.
@@ -39,6 +38,9 @@ class _LiftedInsets extends StatelessWidget {
   }
 }
 
+/// The floating bar never grows past this width (spec §4).
+const double _kTabBarMaxWidth = 440;
+
 class _GlassTabBar extends StatelessWidget {
   const _GlassTabBar({required this.shell});
 
@@ -56,7 +58,7 @@ class _GlassTabBar extends StatelessWidget {
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
+          constraints: const BoxConstraints(maxWidth: _kTabBarMaxWidth),
           child: GlassSurface(
             key: const ValueKey('glass-tab-bar'),
             blur: true,

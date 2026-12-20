@@ -69,6 +69,24 @@ void main() {
     );
   });
 
+  testWidgets('dismissing the menu leaves the value unchanged', (tester) async {
+    await pumpChip(tester, value: 'w2');
+    await tester.tap(find.byKey(const Key('chip')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('glass-menu')), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('glass-menu')), findsNothing);
+    expect(changes, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chip')),
+        matching: find.text('GoPay'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('shows its own label when the value is not among the choices', (
     tester,
   ) async {

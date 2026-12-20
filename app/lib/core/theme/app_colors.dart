@@ -15,6 +15,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentSoft,
     required this.tabPill,
     required this.segmentTrack,
+    required this.segmentSelected,
     required this.sheetCell,
     required this.income,
     required this.danger,
@@ -44,6 +45,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentSoft;
   final Color tabPill;
   final Color segmentTrack;
+
+  /// Opaque fill of the selected segment, so it reads on the track.
+  final Color segmentSelected;
   final Color sheetCell;
   final Color income;
   final Color danger;
@@ -73,6 +77,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color.fromRGBO(118, 118, 128, 0.14),
     tabPill: Color.fromRGBO(0, 0, 0, 0.07),
     segmentTrack: Color.fromRGBO(118, 118, 128, 0.14),
+    segmentSelected: Color(0xFFFFFFFF),
     sheetCell: Color.fromRGBO(255, 255, 255, 0.72),
     income: Color(0xFF1F7A35),
     danger: Color(0xFFC4001A),
@@ -101,6 +106,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color.fromRGBO(255, 255, 255, 0.12),
     tabPill: Color.fromRGBO(255, 255, 255, 0.13),
     segmentTrack: Color.fromRGBO(118, 118, 128, 0.26),
+    segmentSelected: Color(0xFF636366),
     sheetCell: Color.fromRGBO(255, 255, 255, 0.07),
     income: Color(0xFF30D158),
     danger: Color(0xFFFF6961),
@@ -123,7 +129,14 @@ class AppColors extends ThemeExtension<AppColors> {
 
   List<Color> get _all => [
     canvas, ink, ink2, ink3, separator, accent, onAccent, accentSoft, tabPill,
-    segmentTrack, sheetCell, income, danger, scrim, gradientA, gradientB,
+    segmentTrack,
+    segmentSelected,
+    sheetCell,
+    income,
+    danger,
+    scrim,
+    gradientA,
+    gradientB,
     glassFill, glassBorder, strongFill, strongBorder, frostFill, frostBorder,
     solidSurface, solidBorder, shadow, //
   ];
@@ -140,6 +153,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentSoft,
     Color? tabPill,
     Color? segmentTrack,
+    Color? segmentSelected,
     Color? sheetCell,
     Color? income,
     Color? danger,
@@ -167,6 +181,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accentSoft: accentSoft ?? this.accentSoft,
       tabPill: tabPill ?? this.tabPill,
       segmentTrack: segmentTrack ?? this.segmentTrack,
+      segmentSelected: segmentSelected ?? this.segmentSelected,
       sheetCell: sheetCell ?? this.sheetCell,
       income: income ?? this.income,
       danger: danger ?? this.danger,

@@ -68,6 +68,10 @@ class CategoryFormScreen extends ConsumerWidget {
                 ),
               )
             : SingleChildScrollView(
+                // Edge to edge: keep Simpan clear of the system navigation bar.
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 child: CategoryForm(
                   type: edited?.type ?? type ?? CategoryType.expense,
                   initial: edited == null

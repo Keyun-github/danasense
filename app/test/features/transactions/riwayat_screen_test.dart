@@ -367,6 +367,77 @@ void main() {
     );
   });
 
+  testWidgets('dark mode: income and transfer amounts use the dark colors', (
+    tester,
+  ) async {
+    useDarkMode(tester);
+    categories = FakeCategoryRepository(
+      initial: [
+        testCategory(id: 'c2', name: 'Kopi'),
+        testCategory(id: 'g1', name: 'Gaji', type: CategoryType.income),
+      ],
+    );
+    transactions = FakeTransactionRepository(
+      initial: [
+        testTransaction(
+          id: 't5',
+          type: TransactionType.income,
+          merchantOrParty: 'PT Maju',
+          lines: [testLine(categoryId: 'g1', amount: 5000000)],
+        ),
+        testTransaction(
+          id: 't3',
+          type: TransactionType.transfer,
+          toWalletId: 'w2',
+          transferAmount: 50000,
+          occurredAt: DateTime(2026, 12, 1),
+        ),
+      ],
+    );
+    await start(tester);
+    Color? color(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color;
+    expect(color('+Rp5.000.000'), AppColors.dark.income);
+    expect(color('+Rp5.000.000'), const Color(0xFF30D158));
+    expect(color('Rp50.000'), AppColors.dark.ink2);
+    expect(color('Rp50.000'), const Color(0xFFA1A1A6));
+  });
+
+  group('rows at large text on a 360-dp phone', () {
+    Future<void> ordinary(WidgetTester tester, double scale) async {
+      useTextScale(tester, scale);
+      await start(tester, size: const Size(360, 640));
+      expect(tester.takeException(), isNull);
+    }
+
+    void expectInside(WidgetTester tester, String text) {
+      final row = tester.getRect(find.byKey(const ValueKey('transaction-t1')));
+      final rect = tester.getRect(inRow('t1', text));
+      expect(rect.left, greaterThanOrEqualTo(row.left), reason: text);
+      expect(rect.right, lessThanOrEqualTo(row.right), reason: text);
+      expect(rect.top, greaterThanOrEqualTo(row.top), reason: text);
+      expect(rect.bottom, lessThanOrEqualTo(row.bottom), reason: text);
+    }
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('amount and wallet stay inside the row at $scale', (
+        tester,
+      ) async {
+        await ordinary(tester, scale);
+        expectInside(tester, '\u2212Rp25.000');
+        expectInside(tester, 'BCA');
+      });
+    }
+
+    testWidgets('a two-line row is 64 dp tall at normal text', (tester) async {
+      await ordinary(tester, 1.0);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('transaction-t1'))).height,
+        64,
+      );
+    });
+  });
+
   testWidgets('a transfer shows no wallet under its amount', (tester) async {
     await start(tester);
     expect(inRow('t3', 'BCA → GoPay'), findsOneWidget);

@@ -7,6 +7,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   late FakeWalletRepository wallets;
@@ -199,5 +200,23 @@ void main() {
     await tester.tap(find.text('Dompet baru'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Simpan on the wallet form scrolls clear of the system bar', (
+    tester,
+  ) async {
+    useBottomInset(tester, 48);
+    await openDompet(tester);
+    tester.view.physicalSize = const Size(400, 400);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dompet baru'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    final submit = find.widgetWithText(FilledButton, 'Simpan');
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(400 - 48));
   });
 }

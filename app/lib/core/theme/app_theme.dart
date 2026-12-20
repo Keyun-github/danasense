@@ -169,6 +169,10 @@ ThemeData buildAppTheme(Brightness brightness) {
       errorBorder: errorBorder,
       focusedErrorBorder: errorBorder,
     ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: c.accent,
+      foregroundColor: c.onAccent,
+    ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       selectedIcon: const SizedBox.shrink(),
       style: ButtonStyle(
@@ -176,7 +180,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         side: const WidgetStatePropertyAll(BorderSide.none),
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? c.glassFill
+              ? c.segmentSelected
               : c.segmentTrack,
         ),
       ),

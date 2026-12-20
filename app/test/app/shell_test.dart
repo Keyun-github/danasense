@@ -52,6 +52,25 @@ void main() {
     expect(rect.height, 62);
   });
 
+  testWidgets('the bar is at most 440 dp wide and centered', (tester) async {
+    await pumpApp(
+      tester,
+      wallets: someWallet(),
+      categories: someCategory(),
+      size: const Size(1000, 800),
+    );
+    final rect = tester.getRect(bar());
+    expect(rect.width, 440);
+    expect(rect.center.dx, 500);
+  });
+
+  testWidgets('on a phone the bar still spans 16 to 384', (tester) async {
+    await pumpApp(tester, wallets: someWallet(), categories: someCategory());
+    final rect = tester.getRect(bar());
+    expect(rect.left, 16);
+    expect(rect.right, 384);
+  });
+
   testWidgets(
     'Beranda and Kategori buttons and the last wallet stay above the bar',
     (tester) async {

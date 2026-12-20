@@ -294,59 +294,91 @@ class _TransactionTile extends StatelessWidget {
       fill = glyph.withValues(alpha: dark ? 0.22 : 0.14);
     }
 
-    return ListTile(
+    // Not a ListTile: its trailing slot is capped at 56 dp, which clips an
+    // amount with a wallet caption at large text sizes.
+    return MergeSemantics(
       key: ValueKey('transaction-${transaction.id}'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      minTileHeight: 64,
-      horizontalTitleGap: 12,
-      minLeadingWidth: 38,
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-        child: Icon(icon, size: 20, color: glyph),
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.rowTitle.copyWith(color: colors.ink),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.caption.copyWith(color: colors.ink2),
-      ),
-      trailing: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          TrailingAmount(
-            amount,
-            color: switch (transaction.type) {
-              TransactionType.expense => colors.ink,
-              TransactionType.income => colors.income,
-              TransactionType.transfer => colors.ink2,
-            },
-          ),
-          if (wallet != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-              ),
-              child: Text(
-                wallet,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: AppTypography.caption.copyWith(color: colors.ink2),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => context.push(Routes.transaksiUbah(transaction.id)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 20, color: glyph),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.rowTitle.copyWith(
+                            color: colors.ink,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: colors.ink2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        TrailingAmount(
+                          amount,
+                          color: switch (transaction.type) {
+                            TransactionType.expense => colors.ink,
+                            TransactionType.income => colors.income,
+                            TransactionType.transfer => colors.ink2,
+                          },
+                        ),
+                        if (wallet != null)
+                          Text(
+                            wallet,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: AppTypography.caption.copyWith(
+                              color: colors.ink2,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
-      onTap: () => context.push(Routes.transaksiUbah(transaction.id)),
     );
   }
 }
