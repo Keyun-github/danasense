@@ -1,0 +1,103 @@
+import 'package:danasense/core/widgets/choice_field.dart';
+import 'package:danasense/core/widgets/glass/glass_choice_chip.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../helpers/theme_harness.dart';
+
+void main() {
+  final changes = <String>[];
+
+  Future<void> pumpChip(
+    WidgetTester tester, {
+    required String? value,
+    List<Choice<String>>? choices,
+  }) async {
+    changes.clear();
+    var current = value;
+    await pumpThemed(
+      tester,
+      Center(
+        child: StatefulBuilder(
+          builder: (context, setState) => GlassChoiceChip<String>(
+            key: const Key('chip'),
+            label: 'Dompet',
+            value: current,
+            choices:
+                choices ??
+                const [
+                  Choice('', 'Semua dompet'),
+                  Choice('w2', 'GoPay'),
+                  Choice('w3', 'Jago (diarsipkan)'),
+                ],
+            onChanged: (v) => setState(() {
+              current = v;
+              changes.add(v);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> choose(WidgetTester tester, String key, String option) async {
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the chosen label; picking a choice calls onChanged', (
+    tester,
+  ) async {
+    await pumpChip(tester, value: '');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chip')),
+        matching: find.text('Semua dompet'),
+      ),
+      findsOneWidget,
+    );
+    await choose(tester, 'chip', 'GoPay');
+    expect(changes, ['w2']);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chip')),
+        matching: find.text('GoPay'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows its own label when the value is not among the choices', (
+    tester,
+  ) async {
+    await pumpChip(tester, value: 'zzz');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chip')),
+        matching: find.text('Dompet'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the open menu marks the current choice', (tester) async {
+    await pumpChip(tester, value: 'w2');
+    await tester.tap(find.byKey(const Key('chip')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+  });
+
+  testWidgets('without choices it is disabled', (tester) async {
+    await pumpChip(tester, value: null, choices: const []);
+    await tester.tap(find.byKey(const Key('chip')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('glass-menu')), findsNothing);
+  });
+
+  testWidgets('the tap target is 48 dp tall', (tester) async {
+    await pumpChip(tester, value: '');
+    expect(tester.getSize(find.byKey(const Key('chip'))).height, 48);
+  });
+}

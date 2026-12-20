@@ -1,0 +1,184 @@
+import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/core/widgets/glass/glass_menu.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../helpers/theme_harness.dart';
+
+void main() {
+  late Rect anchorRect;
+  int? result;
+
+  Future<void> open(
+    WidgetTester tester, {
+    required Offset anchorAt,
+    int count = 2,
+    int? selected,
+    bool destructiveLast = false,
+    bool settle = true,
+  }) async {
+    result = null;
+    final key = GlobalKey();
+    await pumpThemed(
+      tester,
+      Stack(
+        children: [
+          Positioned(
+            left: anchorAt.dx - 60,
+            top: anchorAt.dy - 22,
+            width: 120,
+            height: 44,
+            child: Builder(
+              builder: (context) => TextButton(
+                key: key,
+                onPressed: () async {
+                  final box =
+                      key.currentContext!.findRenderObject()! as RenderBox;
+                  anchorRect = box.localToGlobal(Offset.zero) & box.size;
+                  result = await showGlassMenu<int>(
+                    context,
+                    anchor: anchorRect,
+                    items: [
+                      if (count == 2) ...[
+                        GlassMenuItem(
+                          value: 1,
+                          label: 'Satu',
+                          selected: selected == 1,
+                        ),
+                        GlassMenuItem(
+                          value: 2,
+                          label: 'Dua',
+                          selected: selected == 2,
+                        ),
+                      ] else
+                        for (var i = 0; i < count; i++)
+                          GlassMenuItem(
+                            value: i,
+                            label: 'Item $i',
+                            selected: selected == i,
+                          ),
+                      if (destructiveLast)
+                        const GlassMenuItem(
+                          value: -1,
+                          label: 'Hapus',
+                          destructive: true,
+                        ),
+                    ],
+                  );
+                },
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(key));
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  testWidgets('opens below the anchor and returns the tapped value', (
+    tester,
+  ) async {
+    await open(tester, anchorAt: const Offset(200, 100));
+    final panel = tester.getRect(find.byKey(const ValueKey('glass-menu')));
+    expect(panel.top, greaterThanOrEqualTo(anchorRect.bottom));
+    await tester.tap(find.text('Dua'));
+    await tester.pumpAndSettle();
+    expect(result, 2);
+    expect(find.byKey(const ValueKey('glass-menu')), findsNothing);
+  });
+
+  testWidgets('near the bottom it opens above the anchor', (tester) async {
+    await open(tester, anchorAt: const Offset(200, 760));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('glass-menu'))).bottom,
+      lessThanOrEqualTo(anchorRect.top),
+    );
+  });
+
+  testWidgets('tapping outside closes it with null', (tester) async {
+    await open(tester, anchorAt: const Offset(200, 100));
+    await tester.tapAt(const Offset(10, 790));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Satu'), findsNothing);
+  });
+
+  testWidgets(
+    'a long list stays within 400 dp and opens at the selected item',
+    (tester) async {
+      await open(
+        tester,
+        anchorAt: const Offset(200, 100),
+        count: 30,
+        selected: 25,
+      );
+      final panel = tester.getRect(find.byKey(const ValueKey('glass-menu')));
+      expect(panel.height, lessThanOrEqualTo(400));
+      expect(panel.contains(tester.getCenter(find.text('Item 25'))), isTrue);
+      await tester.tap(find.text('Item 25'));
+      await tester.pumpAndSettle();
+      expect(result, 25);
+    },
+  );
+
+  testWidgets('selected shows a check; destructive uses the danger color', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      anchorAt: const Offset(200, 100),
+      selected: 1,
+      destructiveLast: true,
+    );
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Hapus')).style!.color,
+      AppColors.light.danger,
+    );
+  });
+
+  testWidgets('the panel is blurred glass; high contrast makes it solid', (
+    tester,
+  ) async {
+    await open(tester, anchorAt: const Offset(200, 100));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('glass-menu')),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 790));
+    await tester.pumpAndSettle();
+    useHighContrast(tester);
+    await open(tester, anchorAt: const Offset(200, 100));
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('reduce motion: fully shown after one frame', (tester) async {
+    useReduceMotion(tester);
+    await open(tester, anchorAt: const Offset(200, 100), settle: false);
+    await tester.pump();
+    expect(
+      tester.getRect(find.byKey(const ValueKey('glass-menu'))).width,
+      greaterThanOrEqualTo(220),
+    );
+    expect(
+      tester
+          .widgetList<FadeTransition>(
+            find.ancestor(
+              of: find.byKey(const ValueKey('glass-menu')),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .every((f) => f.opacity.value == 1),
+      isTrue,
+    );
+  });
+}
