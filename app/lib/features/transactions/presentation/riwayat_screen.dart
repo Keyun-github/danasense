@@ -52,6 +52,8 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
     final month = ref.watch(historyMonthProvider);
 
     return LargeTitleScaffold(
+      // Another month or filter starts at the top again.
+      key: ValueKey((month, filter.walletId, filter.categoryId)),
       title: 'Riwayat',
       actions: [
         GlassIconButton(

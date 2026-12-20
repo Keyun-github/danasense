@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/categories/domain/category.dart';
+import 'package:danasense/features/transactions/application/transactions.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +102,16 @@ void main() {
     of: find.byKey(ValueKey('transaction-$id')),
     matching: find.text(text),
   );
+
+  double scrollPixels(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      )
+      .position
+      .pixels;
 
   Future<void> previousMonth(WidgetTester tester) async {
     await tester.tap(find.byTooltip('Bulan sebelumnya'));
@@ -432,4 +445,67 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     },
   );
+
+  group('starts at the top again', () {
+    // Long lists in December and November, all in GoPay, so the new view is
+    // as long as the old one and a clamp cannot hide a missing reset.
+    Future<void> startScrolled(WidgetTester tester) async {
+      transactions = FakeTransactionRepository(
+        initial: [
+          for (var i = 1; i <= 30; i++)
+            testTransaction(
+              id: 'm$i',
+              walletId: 'w2',
+              merchantOrParty: 'Toko $i',
+              occurredAt: DateTime(2026, 12, 1 + i % 18, 10),
+            ),
+          for (var i = 1; i <= 30; i++)
+            testTransaction(
+              id: 'n$i',
+              walletId: 'w2',
+              merchantOrParty: 'Warung $i',
+              occurredAt: DateTime(2026, 11, 1 + i % 25, 10),
+            ),
+        ],
+      );
+      await start(tester);
+      // Just past the title, so the compact bar shows and the controls are
+      // still within reach.
+      tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .jumpTo(60);
+      await tester.pumpAndSettle();
+      expect(scrollPixels(tester), greaterThan(44));
+      expect(find.byKey(const ValueKey('compact-title-bar')), findsOneWidget);
+    }
+
+    void expectAtTop(WidgetTester tester) {
+      expect(scrollPixels(tester), 0);
+      expect(find.byKey(const ValueKey('compact-title-bar')), findsNothing);
+    }
+
+    testWidgets('after another month', (tester) async {
+      await startScrolled(tester);
+      // The compact bar covers the month buttons at this offset, so change
+      // the month the way they do.
+      ProviderScope.containerOf(tester.element(find.byType(LargeTitleScaffold)))
+          .read(historyMonthProvider.notifier)
+          .move(-1);
+      await tester.pumpAndSettle();
+      expect(find.text('November 2026'), findsOneWidget);
+      expectAtTop(tester);
+    });
+
+    testWidgets('after a filter', (tester) async {
+      await startScrolled(tester);
+      await choose(tester, 'filter-wallet', 'GoPay');
+      expectAtTop(tester);
+    });
+  });
 }
