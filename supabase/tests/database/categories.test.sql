@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(22);
+select plan(24);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: two users, A and B.
@@ -149,6 +149,23 @@ select throws_ok(
 select pg_temp.login_as('aaaaaaaa-0000-0000-0000-000000000001');
 select ok(not (select archived from public.categories where name = 'Transport'),
   'A''s Transport is still active after B''s attempt');
+
+-- ---------------------------------------------------------------------------
+-- Template batch: the app inserts parents and their subs in one request
+-- ---------------------------------------------------------------------------
+select lives_ok(
+  $$insert into public.categories (id, parent_id, name, type, sort_order)
+    select id, parent_id, name, type, sort_order
+    from jsonb_populate_recordset(null::public.categories, '[
+      {"id": "a1000000-0000-0000-0000-000000000007", "parent_id": null,
+       "name": "Tagihan", "type": "expense", "sort_order": 0},
+      {"id": "a1000000-0000-0000-0000-000000000008", "parent_id": "a1000000-0000-0000-0000-000000000007",
+       "name": "Listrik", "type": "expense", "sort_order": 0}
+    ]'::jsonb)$$,
+  'one insert can create a parent and its sub (template batch)');
+select is((select count(*)::int from public.categories
+            where parent_id = 'a1000000-0000-0000-0000-000000000007'), 1,
+  'the sub from the batch is stored under its parent');
 
 select pg_temp.logout();
 select * from finish();
