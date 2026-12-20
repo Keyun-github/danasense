@@ -7,6 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'app/config.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/categories/data/category_repository.dart';
+import 'features/categories/data/supabase_category_repository.dart';
+import 'features/wallets/data/supabase_wallet_repository.dart';
+import 'features/wallets/data/wallet_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,14 +31,23 @@ Future<void> main() async {
     iosClientId: config.googleIosClientId,
   );
 
+  final client = Supabase.instance.client;
   runApp(
     ProviderScope(
+      // A failed load shows "Coba lagi" instead of retrying silently.
+      retry: (_, _) => null,
       overrides: [
         authRepositoryProvider.overrideWithValue(
           SupabaseGoogleAuthRepository(
-            auth: Supabase.instance.client.auth,
+            auth: client.auth,
             googleSignIn: GoogleSignIn.instance,
           ),
+        ),
+        walletRepositoryProvider.overrideWithValue(
+          SupabaseWalletRepository(client),
+        ),
+        categoryRepositoryProvider.overrideWithValue(
+          SupabaseCategoryRepository(client),
         ),
       ],
       child: const DanaSenseApp(),

@@ -40,6 +40,10 @@ dependencies:
   go_router: ^18.2.1
   google_sign_in: ^7.2.0
   intl: ^0.20.3
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+  uuid: ^4.7.0
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:
@@ -52,6 +56,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   mocktail: ^1.0.5
+  build_runner: ^2.17.2
+  freezed: ^4.0.3
+  json_serializable: ^6.15.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

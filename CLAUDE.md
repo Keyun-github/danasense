@@ -36,6 +36,8 @@ D1, D2, D6, D8 belum dijawab.
 ## Struktur
 
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
+- `app/lib/core/` — format rupiah, tanggal, pesan error Bahasa Indonesia (`errors.dart`), dan `ContentWidth` (batas lebar isi layar).
+- `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions.
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint, dan aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`).
 - Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
@@ -51,6 +53,7 @@ Kode error database `DSxxx` tercantum di header migrasi Fase 3 dan PLAN.md §6 (
 # Aplikasi
 cd app
 flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # setelah mengubah model freezed
 flutter analyze
 flutter test
 flutter run --dart-define-from-file=env/dev.json   # salin env/example.json -> env/dev.json

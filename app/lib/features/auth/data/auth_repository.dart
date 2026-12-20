@@ -21,6 +21,9 @@ abstract class AuthRepository {
   /// Email of the signed-in user, if any.
   String? get currentEmail;
 
+  /// Id of the signed-in user, if any.
+  String? get currentUserId;
+
   /// Returns normally on success, returns `false` if the user cancelled,
   /// throws [SignInFailure] on any other failure.
   Future<bool> signInWithGoogle();
@@ -29,7 +32,8 @@ abstract class AuthRepository {
 }
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => throw UnimplementedError('Override authRepositoryProvider in main()'),
+  (ref) =>
+      throw UnimplementedError('Override authRepositoryProvider in main()'),
 );
 
 /// Native Google Sign-In (google_sign_in 7.x / Credential Manager on Android)
@@ -38,8 +42,8 @@ class SupabaseGoogleAuthRepository implements AuthRepository {
   SupabaseGoogleAuthRepository({
     required GoTrueClient auth,
     required GoogleSignIn googleSignIn,
-  })  : _auth = auth, // ignore: prefer_initializing_formals
-        _google = googleSignIn;
+  }) : _auth = auth, // ignore: prefer_initializing_formals
+       _google = googleSignIn;
 
   final GoTrueClient _auth;
   final GoogleSignIn _google;
@@ -63,6 +67,9 @@ class SupabaseGoogleAuthRepository implements AuthRepository {
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
+
+  @override
+  String? get currentUserId => _auth.currentUser?.id;
 
   @override
   Future<bool> signInWithGoogle() async {
@@ -97,7 +104,12 @@ class SupabaseGoogleAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    await _auth.signOut();
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      // Supabase drops the local session first, so the user is signed out even
+      // when telling the server fails (for example, offline).
+    }
     try {
       await _google.signOut();
     } on GoogleSignInException {
