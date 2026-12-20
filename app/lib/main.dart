@@ -9,6 +9,8 @@ import 'app/config.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/categories/data/category_repository.dart';
 import 'features/categories/data/supabase_category_repository.dart';
+import 'features/transactions/data/supabase_transaction_repository.dart';
+import 'features/transactions/data/transaction_repository.dart';
 import 'features/wallets/data/supabase_wallet_repository.dart';
 import 'features/wallets/data/wallet_repository.dart';
 
@@ -48,6 +50,9 @@ Future<void> main() async {
         ),
         categoryRepositoryProvider.overrideWithValue(
           SupabaseCategoryRepository(client),
+        ),
+        transactionRepositoryProvider.overrideWithValue(
+          SupabaseTransactionRepository(client),
         ),
       ],
       child: const DanaSenseApp(),

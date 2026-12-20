@@ -1,4 +1,5 @@
 import 'package:danasense/features/categories/domain/category.dart';
+import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 
 Wallet testWallet({
@@ -56,3 +57,47 @@ CategoryDraft testCategoryDraft({
   color: '#0B7A75',
   sortOrder: sortOrder,
 );
+
+TransactionLine testLine({
+  String id = 'l1',
+  String categoryId = 'c1',
+  String? description,
+  int amount = 25000,
+  int sortOrder = 0,
+}) => TransactionLine(
+  id: id,
+  categoryId: categoryId,
+  description: description,
+  amount: amount,
+  sortOrder: sortOrder,
+);
+
+/// An expense of Rp25.000 at noon on 19 Dec 2026 unless told otherwise. The
+/// total follows the lines.
+Transaction testTransaction({
+  String id = 't1',
+  TransactionType type = TransactionType.expense,
+  String walletId = 'w1',
+  String? toWalletId,
+  DateTime? occurredAt,
+  int transferAmount = 25000,
+  String? merchantOrParty,
+  String? note,
+  List<TransactionLine>? lines,
+}) {
+  final isTransfer = type == TransactionType.transfer;
+  final all = lines ?? [if (!isTransfer) testLine()];
+  return Transaction(
+    id: id,
+    type: type,
+    walletId: walletId,
+    toWalletId: toWalletId,
+    occurredAt: occurredAt ?? DateTime(2026, 12, 19, 12),
+    totalAmount: isTransfer
+        ? transferAmount
+        : all.fold(0, (sum, line) => sum + line.amount),
+    merchantOrParty: merchantOrParty,
+    note: note,
+    lines: all,
+  );
+}

@@ -12,6 +12,7 @@ import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_category_screen.dart';
 import '../features/onboarding/onboarding_wallet_screen.dart';
 import '../features/transactions/presentation/riwayat_screen.dart';
+import '../features/transactions/presentation/transaction_form_screen.dart';
 import '../features/wallets/presentation/dompet_screen.dart';
 import '../features/wallets/presentation/wallet_form_screen.dart';
 import 'loading_screen.dart';
@@ -30,9 +31,11 @@ abstract final class Routes {
   static const dompetBaru = '/dompet/baru';
   static const kategoriBaru = '/kategori/baru';
   static const kategoriTemplate = '/kategori/template';
+  static const transaksiBaru = '/transaksi/baru';
 
   static String dompetUbah(String id) => '$dompet/$id';
   static String kategoriUbah(String id) => '$kategori/$id';
+  static String transaksiUbah(String id) => '/transaksi/$id';
   static String kategoriBaruFor(CategoryType type) =>
       '$kategoriBaru?jenis=${type.name}';
 }
@@ -141,6 +144,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${Routes.kategori}/:id',
         builder: (context, state) =>
             CategoryFormScreen(categoryId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: Routes.transaksiBaru,
+        builder: (context, state) => const TransactionFormScreen(),
+      ),
+      GoRoute(
+        path: Routes.transaksiUbah(':id'),
+        builder: (context, state) =>
+            TransactionFormScreen(transactionId: state.pathParameters['id']),
       ),
     ],
   );

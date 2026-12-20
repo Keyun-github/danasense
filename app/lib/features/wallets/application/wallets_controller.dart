@@ -32,6 +32,15 @@ class WalletsController extends AsyncNotifier<List<Wallet>> {
   Future<void> delete(String id) =>
       _write((repository) => repository.delete(id));
 
+  /// Fetches the list again. When that fails it throws and the list stays as it
+  /// was, unlike `invalidate`, which would replace it with the error.
+  Future<void> reload() async {
+    final userId = ref.read(currentUserIdProvider);
+    final wallets = await ref.read(walletRepositoryProvider).list();
+    if (!ref.mounted || ref.read(currentUserIdProvider) != userId) return;
+    state = AsyncData(wallets);
+  }
+
   Future<void> _write(Future<void> Function(WalletRepository) write) async {
     await write(ref.read(walletRepositoryProvider));
     ref.invalidateSelf();

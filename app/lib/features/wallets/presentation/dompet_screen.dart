@@ -6,8 +6,10 @@ import '../../../app/router.dart';
 import '../../../core/money.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/trailing_amount.dart';
 import '../application/wallets_controller.dart';
 import '../domain/wallet.dart';
+import 'wallet_name.dart';
 
 /// The wallets with their balances; archived ones are folded away.
 class DompetScreen extends ConsumerWidget {
@@ -104,40 +106,12 @@ class _WalletTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ListTile(
       leading: Icon(_icon),
-      title: Row(
-        spacing: 4,
-        children: [
-          Flexible(child: Text(wallet.name, overflow: TextOverflow.ellipsis)),
-          if (wallet.isPrimary)
-            Tooltip(
-              key: Key('primary-star-${wallet.id}'),
-              message: 'Dompet utama',
-              child: Icon(
-                Icons.star,
-                size: 18,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-        ],
-      ),
+      title: WalletName(wallet),
       subtitle: Text(wallet.kind.label),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Shrinks huge balances and large fonts instead of pushing the name
-          // out of the tile.
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                formatRupiah(wallet.balance),
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ),
-          ),
+          TrailingAmount(formatRupiah(wallet.balance)),
           PopupMenuButton<_WalletAction>(
             key: Key('wallet-menu-${wallet.id}'),
             onSelected: (action) => _run(context, ref, action),

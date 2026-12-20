@@ -1,6 +1,8 @@
 import 'package:danasense/app/app.dart';
+import 'package:danasense/core/clock.dart';
 import 'package:danasense/features/auth/data/auth_repository.dart';
 import 'package:danasense/features/categories/data/category_repository.dart';
+import 'package:danasense/features/transactions/data/transaction_repository.dart';
 import 'package:danasense/features/wallets/data/wallet_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,14 +11,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_category_repository.dart';
+import 'fake_transaction_repository.dart';
 import 'fake_wallet_repository.dart';
 
-/// Runs the whole app on fakes. Signed in unless [auth] says otherwise.
+/// Runs the whole app on fakes. Signed in unless [auth] says otherwise. The
+/// clock stands at 19 Dec 2026, 14.05 unless [now] says otherwise.
 Future<void> pumpApp(
   WidgetTester tester, {
   FakeAuthRepository? auth,
   FakeWalletRepository? wallets,
   FakeCategoryRepository? categories,
+  FakeTransactionRepository? transactions,
+  DateTime Function()? now,
   Size size = const Size(400, 800),
 }) async {
   await initializeDateFormatting('id_ID');
@@ -36,6 +42,12 @@ Future<void> pumpApp(
         ),
         categoryRepositoryProvider.overrideWithValue(
           categories ?? FakeCategoryRepository(),
+        ),
+        transactionRepositoryProvider.overrideWithValue(
+          transactions ?? FakeTransactionRepository(),
+        ),
+        clockProvider.overrideWithValue(
+          now ?? () => DateTime(2026, 12, 19, 14, 5),
         ),
       ],
       child: const DanaSenseApp(),

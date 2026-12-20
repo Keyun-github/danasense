@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/dates.dart';
 import '../../../core/errors.dart';
 import '../../../core/money.dart';
+import '../../../core/widgets/date_time_field.dart';
+import '../../../core/widgets/rupiah_field.dart';
 import '../domain/wallet.dart';
 
 /// Creates or edits a wallet. After a successful [onSubmit] the form stays
@@ -25,8 +26,7 @@ class WalletForm extends StatefulWidget {
   final Future<void> Function(WalletDraft draft) onSubmit;
 
   /// Defaults to a date picker followed by a time picker.
-  final Future<DateTime?> Function(BuildContext context, DateTime initial)?
-  pickDateTime;
+  final DateTimePicker? pickDateTime;
 
   /// Clock, replaceable in tests.
   final DateTime Function()? now;
@@ -60,36 +60,6 @@ class _WalletFormState extends State<WalletForm> {
     _name.dispose();
     _balance.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickOpeningAt() async {
-    final picked = await (widget.pickDateTime ?? _pickDateThenTime)(
-      context,
-      _openingAt.toLocal(),
-    );
-    if (picked != null && mounted) {
-      setState(() => _openingAt = truncateToMinute(picked));
-    }
-  }
-
-  Future<DateTime?> _pickDateThenTime(
-    BuildContext context,
-    DateTime initial,
-  ) async {
-    final today = _now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial.isAfter(today) ? today : initial,
-      firstDate: DateTime(2000),
-      lastDate: today,
-    );
-    if (date == null || !context.mounted) return null;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (time == null) return null;
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
   }
 
   Future<void> _submit() async {
@@ -160,35 +130,22 @@ class _WalletFormState extends State<WalletForm> {
               ),
             ],
           ),
-          TextField(
+          RupiahField(
             controller: _balance,
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[RupiahInputFormatter()],
-            decoration: InputDecoration(
-              labelText: widget.initial == null
-                  ? 'Saldo saat ini'
-                  : 'Saldo awal',
-              prefixText: 'Rp',
-              border: const OutlineInputBorder(),
-            ),
+            label: widget.initial == null ? 'Saldo saat ini' : 'Saldo awal',
           ),
-          InkWell(
+          DateTimeField(
             key: const Key('opening-date'),
-            onTap: _pickOpeningAt,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: 'Per tanggal',
-                border: const OutlineInputBorder(),
-                suffixIcon: const Icon(Icons.edit_calendar),
-                helperMaxLines: 4,
-                helperText:
-                    'Isi saldo yang kamu lihat di aplikasi '
-                    'bank/e-wallet saat ini. Transaksi sebelum waktu ini '
-                    'tidak mengubah saldo.',
-                errorText: inFuture ? 'Waktu tidak boleh di masa depan.' : null,
-              ),
-              child: Text(formatDateTime(_openingAt)),
-            ),
+            label: 'Per tanggal',
+            value: _openingAt,
+            lastDate: _now(),
+            onChanged: (picked) => setState(() => _openingAt = picked),
+            helperText:
+                'Isi saldo yang kamu lihat di aplikasi '
+                'bank/e-wallet saat ini. Transaksi sebelum waktu ini '
+                'tidak mengubah saldo.',
+            errorText: inFuture ? 'Waktu tidak boleh di masa depan.' : null,
+            pick: widget.pickDateTime,
           ),
           if (_error != null)
             Text(

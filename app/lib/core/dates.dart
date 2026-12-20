@@ -4,9 +4,41 @@ DateTime truncateToMinute(DateTime t) => t.isUtc
     ? DateTime.utc(t.year, t.month, t.day, t.hour, t.minute)
     : DateTime(t.year, t.month, t.day, t.hour, t.minute);
 
+/// The device-local day of [t], at midnight.
+DateTime dayOf(DateTime t) {
+  final local = t.toLocal();
+  return DateTime(local.year, local.month, local.day);
+}
+
+/// The first day of the device-local month of [t], at midnight.
+DateTime monthOf(DateTime t) {
+  final local = t.toLocal();
+  return DateTime(local.year, local.month);
+}
+
+DateTime addMonths(DateTime month, int delta) =>
+    DateTime(month.year, month.month + delta);
+
+/// From the start of [month] up to, but not including, the next one.
+({DateTime from, DateTime to}) monthRange(DateTime month) =>
+    (from: month, to: addMonths(month, 1));
+
 /// Device-local date and time, e.g. `19 Des 2026, 14.05`.
 String formatDateTime(DateTime t) =>
     DateFormat('d MMM y, HH.mm', 'id_ID').format(t.toLocal());
+
+/// E.g. `Desember 2026`.
+String formatMonth(DateTime month) =>
+    DateFormat('MMMM y', 'id_ID').format(month);
+
+/// `Hari ini`, `Kemarin`, or e.g. `Sabtu, 19 Des 2026`.
+String formatDay(DateTime day, {required DateTime today}) {
+  final now = dayOf(today);
+  final date = dayOf(day);
+  if (date == now) return 'Hari ini';
+  if (date == DateTime(now.year, now.month, now.day - 1)) return 'Kemarin';
+  return DateFormat('EEEE, d MMM y', 'id_ID').format(date);
+}
 
 /// UTC ISO-8601 ending in `Z`, as the database expects.
 String toDbTimestamp(DateTime t) => t.toUtc().toIso8601String();

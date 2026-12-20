@@ -1,7 +1,11 @@
 import 'dart:convert';
 
+import 'package:danasense/core/dates.dart';
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/features/categories/data/supabase_category_repository.dart';
+import 'package:danasense/features/transactions/data/supabase_transaction_repository.dart';
+import 'package:danasense/features/transactions/domain/transaction.dart';
+import 'package:danasense/features/transactions/domain/transaction_draft.dart';
 import 'package:danasense/features/wallets/data/supabase_wallet_repository.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +112,109 @@ void main() {
       'PATCH /rest/v1/categories id=eq.c1',
       'PATCH /rest/v1/categories id=eq.c2',
     ]);
+  });
+
+  test('transactions: one request per month, lines included', () async {
+    respond = () => http.Response(
+      jsonEncode([
+        {
+          'id': 't1',
+          'type': 'expense',
+          'wallet_id': 'w1',
+          'to_wallet_id': null,
+          'occurred_at': '2026-12-19T05:00:00+00:00',
+          'total_amount': 63000,
+          'merchant_or_party': 'Indomaret',
+          'note': null,
+          'transaction_lines': [
+            {
+              'id': 'l1',
+              'category_id': 'c1',
+              'description': 'Kopi',
+              'amount': 43000,
+              'sort_order': 0,
+            },
+            {
+              'id': 'l2',
+              'category_id': 'c2',
+              'description': null,
+              'amount': 20000,
+              'sort_order': 1,
+            },
+          ],
+        },
+      ]),
+      200,
+    );
+    final from = DateTime(2026, 12);
+    final to = DateTime(2027);
+    final list = await SupabaseTransactionRepository(client)
+        .listBetween(from, to);
+
+    expect(
+      list.single,
+      testTransaction(
+        occurredAt: DateTime.utc(2026, 12, 19, 5),
+        merchantOrParty: 'Indomaret',
+        lines: [
+          testLine(description: 'Kopi', amount: 43000),
+          testLine(id: 'l2', categoryId: 'c2', amount: 20000, sortOrder: 1),
+        ],
+      ),
+    );
+    expect(sent(requests.single), 'GET /rest/v1/transactions');
+    final query = requests.single.url.queryParametersAll;
+    expect(query['select']!.single, contains('transaction_lines('));
+    expect(query['occurred_at'], [
+      'gte.${toDbTimestamp(from)}',
+      'lt.${toDbTimestamp(to)}',
+    ]);
+    expect(
+      query['order']!.single,
+      matches(r'^occurred_at\.desc\S*,created_at\.desc'),
+    );
+    expect(
+      query['transaction_lines.order']!.single,
+      startsWith('sort_order.asc'),
+    );
+  });
+
+  test('transactions: writes go through the RPCs', () async {
+    final repository = SupabaseTransactionRepository(client);
+    final draft = TransactionDraft(
+      type: TransactionType.expense,
+      walletId: 'w1',
+      occurredAt: DateTime(2026, 12, 19, 14, 5),
+      lines: const [LineDraft(categoryId: 'c1', amount: 25000)],
+    );
+    respond = () => http.Response('"t1"', 200);
+    await repository.create('t1', draft);
+    respond = () => http.Response('', 204);
+    await repository.update('t1', draft);
+    await repository.delete('t1');
+
+    expect(requests.map(sent), [
+      'POST /rest/v1/rpc/create_transaction_with_lines',
+      'POST /rest/v1/rpc/update_transaction_with_lines',
+      'DELETE /rest/v1/transactions id=eq.t1',
+    ]);
+    expect(jsonDecode(requests[0].body), draft.toCreateParams('t1'));
+    expect(jsonDecode(requests[1].body), draft.toUpdateParams('t1'));
+  });
+
+  test('transactions: the expense total comes from the database', () async {
+    respond = () => http.Response('63000', 200);
+    final from = DateTime(2026, 12);
+    final to = DateTime(2027);
+    expect(
+      await SupabaseTransactionRepository(client).expenseTotalBetween(from, to),
+      63000,
+    );
+    expect(sent(requests.single), 'POST /rest/v1/rpc/expense_total_between');
+    expect(jsonDecode(requests.single.body), {
+      'p_from': toDbTimestamp(from),
+      'p_to': toDbTimestamp(to),
+    });
   });
 
   test('a database error becomes an AppFailure with its code', () async {

@@ -25,6 +25,12 @@ class FakeWalletRepository implements WalletRepository {
   /// Writes wait on this while it is set.
   Completer<void>? hold;
 
+  int listCalls = 0;
+
+  /// What the database would compute after a transaction.
+  void setBalance(String id, int balance) =>
+      _change(id, (w) => w.copyWith(balance: balance));
+
   Future<void> _write(String call) async {
     calls.add(call);
     if (hold != null) await hold!.future;
@@ -38,6 +44,7 @@ class FakeWalletRepository implements WalletRepository {
 
   @override
   Future<List<Wallet>> list() async {
+    listCalls++;
     if (listError != null) throw listError!;
     return [..._wallets];
   }

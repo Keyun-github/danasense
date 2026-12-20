@@ -26,4 +26,35 @@ void main() {
     expect(text, endsWith('Z'));
     expect(DateTime.parse(text), local.toUtc());
   });
+
+  test('months follow the calendar, across years', () {
+    expect(monthRange(DateTime(2026, 12)), (
+      from: DateTime(2026, 12),
+      to: DateTime(2027),
+    ));
+    expect(addMonths(DateTime(2026), -1), DateTime(2025, 12));
+    expect(addMonths(DateTime(2026, 12), 1), DateTime(2027));
+  });
+
+  test('monthOf and dayOf use the device-local date', () {
+    final local = DateTime(2026, 12, 1, 0, 30);
+    expect(monthOf(local.toUtc()), DateTime(2026, 12));
+    expect(dayOf(local.toUtc()), DateTime(2026, 12));
+    expect(dayOf(DateTime(2026, 12, 19, 23, 59)), DateTime(2026, 12, 19));
+  });
+
+  test('formatMonth is Indonesian', () {
+    expect(formatMonth(DateTime(2026, 12)), 'Desember 2026');
+  });
+
+  test('formatDay names today and yesterday', () {
+    final today = DateTime(2026, 12, 20, 9);
+    expect(formatDay(DateTime(2026, 12, 20), today: today), 'Hari ini');
+    expect(formatDay(DateTime(2026, 12, 19), today: today), 'Kemarin');
+    expect(
+      formatDay(DateTime(2026, 12, 18), today: today),
+      'Jumat, 18 Des 2026',
+    );
+    expect(formatDay(DateTime(2026, 12, 31), today: DateTime(2027)), 'Kemarin');
+  });
 }
