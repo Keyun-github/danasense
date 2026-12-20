@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:danasense/app/app.dart';
 import 'package:danasense/app/router.dart';
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/transactions/presentation/transaction_form.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -283,7 +284,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TransactionForm), findsNothing);
     expect(find.text('Transaksi disimpan'), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Riwayat'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitleScaffold, 'Riwayat'), findsOneWidget);
   });
 
   testWidgets('an unknown id', (tester) async {

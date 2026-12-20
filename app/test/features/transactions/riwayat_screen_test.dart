@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,7 @@ import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_transaction_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   late FakeWalletRepository wallets;
@@ -92,6 +95,11 @@ void main() {
   Finder inside(String key, String text) =>
       find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
 
+  Finder inRow(String id, String text) => find.descendant(
+    of: find.byKey(ValueKey('transaction-$id')),
+    matching: find.text(text),
+  );
+
   Future<void> previousMonth(WidgetTester tester) async {
     await tester.tap(find.byTooltip('Bulan sebelumnya'));
     await tester.pumpAndSettle();
@@ -103,7 +111,7 @@ void main() {
     for (final text in [
       'Hari ini',
       'Tuku',
-      'Kopi · BCA',
+      'Kopi',
       '\u2212Rp25.000',
       'Kemarin',
       'Pertamina',
@@ -113,6 +121,7 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
+    expect(inRow('t1', 'BCA'), findsOneWidget);
     expect(find.text('Toko November'), findsNothing);
 
     await previousMonth(tester);
@@ -230,13 +239,13 @@ void main() {
     await choose(tester, 'tx-wallet', 'GoPay');
     await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
     await tester.pumpAndSettle();
-    expect(find.text('Kopi · GoPay'), findsOneWidget);
-    expect(find.text('Kopi · BCA'), findsNothing);
+    expect(inRow('t1', 'GoPay'), findsOneWidget);
+    expect(inRow('t1', 'BCA'), findsNothing);
   });
 
   testWidgets('Tambah opens an empty form', (tester) async {
     await start(tester);
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Tambah'));
+    await tester.tap(find.byTooltip('Tambah transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Tambah transaksi'), findsOneWidget);
   });
@@ -287,4 +296,140 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('\u2212Rp999.999.999.999.999'), findsOneWidget);
   });
+
+  testWidgets(
+    'amount colors: expense ink, income green, transfer ink2; all tabular',
+    (tester) async {
+      categories = FakeCategoryRepository(
+        initial: [
+          testCategory(id: 'c2', name: 'Kopi'),
+          testCategory(id: 'c3', name: 'Bensin', sortOrder: 1),
+          testCategory(id: 'g1', name: 'Gaji', type: CategoryType.income),
+        ],
+      );
+      transactions = FakeTransactionRepository(
+        initial: [
+          testTransaction(
+            merchantOrParty: 'Tuku',
+            lines: [testLine(categoryId: 'c2')],
+          ),
+          testTransaction(
+            id: 't5',
+            type: TransactionType.income,
+            merchantOrParty: 'PT Maju',
+            lines: [testLine(categoryId: 'g1', amount: 5000000)],
+          ),
+          testTransaction(
+            id: 't3',
+            type: TransactionType.transfer,
+            toWalletId: 'w2',
+            transferAmount: 50000,
+            occurredAt: DateTime(2026, 12, 1),
+          ),
+        ],
+      );
+      await start(tester);
+      TextStyle style(String text) =>
+          tester.widget<Text>(find.text(text)).style!;
+      expect(style('\u2212Rp25.000').color, AppColors.light.ink);
+      expect(style('+Rp5.000.000').color, AppColors.light.income);
+      expect(style('Rp50.000').color, AppColors.light.ink2);
+      for (final t in ['\u2212Rp25.000', '+Rp5.000.000', 'Rp50.000']) {
+        expect(
+          style(t).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+      }
+    },
+  );
+
+  testWidgets('dark mode: the expense amount uses the dark ink', (
+    tester,
+  ) async {
+    useDarkMode(tester);
+    await start(tester);
+    expect(
+      tester.widget<Text>(find.text('\u2212Rp25.000')).style!.color,
+      AppColors.dark.ink,
+    );
+  });
+
+  testWidgets('a transfer shows no wallet under its amount', (tester) async {
+    await start(tester);
+    expect(inRow('t3', 'BCA → GoPay'), findsOneWidget);
+    expect(inRow('t3', 'Pindah dana'), findsOneWidget);
+    expect(inRow('t3', 'BCA'), findsNothing);
+    expect(inRow('t3', 'GoPay'), findsNothing);
+  });
+
+  testWidgets('no FAB; the + button and the glass tab bar are there', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('Tambah transaksi'), findsOneWidget);
+  });
+
+  testWidgets('with a 48-dp inset the last row scrolls clear of the tab bar', (
+    tester,
+  ) async {
+    useBottomInset(tester, 48);
+    transactions = FakeTransactionRepository(
+      initial: [
+        for (var i = 1; i <= 30; i++)
+          testTransaction(
+            id: 'm$i',
+            merchantOrParty: 'Toko $i',
+            occurredAt: DateTime(2026, 12, 1 + i % 18, 10),
+          ),
+      ],
+    );
+    await start(tester);
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -6000),
+      3000,
+    );
+    await tester.pumpAndSettle();
+    final top = tester.getRect(find.byKey(const ValueKey('glass-tab-bar'))).top;
+    // Day is 1 + i % 18, so only 'Toko 18' falls on 1 Dec: the oldest day, the last row.
+    expect(tester.getRect(find.text('Toko 18')).bottom, lessThanOrEqualTo(top));
+  });
+
+  testWidgets('200% text on a 360-dp phone with a 15-digit amount', (
+    tester,
+  ) async {
+    useTextScale(tester, 2.0);
+    transactions = FakeTransactionRepository(
+      initial: [
+        testTransaction(
+          merchantOrParty: 'Rekening tabungan bersama keluarga besar',
+          lines: [testLine(categoryId: 'c2', amount: 999999999999999)],
+        ),
+      ],
+    );
+    await start(tester, size: const Size(360, 640));
+    expect(tester.takeException(), isNull);
+    expect(find.text('\u2212Rp999.999.999.999.999'), findsOneWidget);
+    await choose(tester, 'filter-wallet', 'GoPay');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'high contrast: no blur with a menu open, nor with the compact bar',
+    (tester) async {
+      useHighContrast(tester);
+      await start(tester, size: const Size(400, 400));
+      await tester.tap(find.byKey(const Key('filter-wallet')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('glass-menu')), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      await tester.tapAt(const Offset(395, 10));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('compact-title-bar')), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+    },
+  );
 }

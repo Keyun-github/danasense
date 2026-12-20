@@ -6,10 +6,17 @@ import '../../../app/router.dart';
 import '../../../core/clock.dart';
 import '../../../core/dates.dart';
 import '../../../core/errors.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/glass/glass_choice_chip.dart';
+import '../../../core/widgets/glass/glass_icon_button.dart';
+import '../../../core/widgets/glass/glass_surface.dart';
+import '../../../core/widgets/glass/grouped_section.dart';
+import '../../../core/widgets/glass/large_title_scaffold.dart';
 import '../../../core/widgets/trailing_amount.dart';
 import '../../categories/application/categories_controller.dart';
+import '../../categories/presentation/category_style.dart';
 import '../../categories/domain/category.dart';
 import '../../categories/domain/category_tree.dart';
 import '../../wallets/application/wallets_controller.dart';
@@ -44,33 +51,31 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
     );
     final month = ref.watch(historyMonthProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Riwayat')),
-      floatingActionButton: FloatingActionButton.extended(
-        // Every tab stays alive, so the shared default tag would clash.
-        heroTag: null,
-        onPressed: () => context.push(Routes.transaksiBaru),
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
-      ),
-      body: ContentWidth(
-        child: Column(
-          children: [
-            _MonthPicker(month),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: _walletFilter(wallets, filter)),
-                  Expanded(child: _categoryFilter(categories, filter)),
-                ],
-              ),
-            ),
-            Expanded(child: _list(month, filter, wallets, categories)),
-          ],
+    return LargeTitleScaffold(
+      title: 'Riwayat',
+      actions: [
+        GlassIconButton(
+          icon: Icons.add_rounded,
+          tooltip: 'Tambah transaksi',
+          onPressed: () => context.push(Routes.transaksiBaru),
         ),
-      ),
+      ],
+      slivers: [
+        SliverToBoxAdapter(child: _MonthPicker(month)),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              spacing: 8,
+              children: [
+                Flexible(child: _walletFilter(wallets, filter)),
+                Flexible(child: _categoryFilter(categories, filter)),
+              ],
+            ),
+          ),
+        ),
+        ..._content(month, filter, wallets, categories),
+      ],
     );
   }
 
@@ -78,7 +83,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
   static const _all = '';
 
   Widget _walletFilter(List<Wallet> wallets, HistoryFilter filter) =>
-      ChoiceField<String>(
+      GlassChoiceChip<String>(
         key: const Key('filter-wallet'),
         label: 'Dompet',
         value: filter.walletId ?? _all,
@@ -99,7 +104,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
       );
 
   Widget _categoryFilter(List<Category> categories, HistoryFilter filter) =>
-      ChoiceField<String>(
+      GlassChoiceChip<String>(
         key: const Key('filter-category'),
         label: 'Kategori',
         value: filter.categoryId ?? _all,
@@ -120,7 +125,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
         ),
       );
 
-  Widget _list(
+  List<Widget> _content(
     DateTime month,
     HistoryFilter filter,
     List<Wallet> wallets,
@@ -128,51 +133,77 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
   ) {
     final loaded = ref.watch(monthTransactionsProvider(month));
     if (loaded.hasError && !loaded.isLoading) {
-      return _Message(
-        AppFailure.from(loaded.error!).message,
-        action: 'Coba lagi',
-        onPressed: () => ref.invalidate(monthTransactionsProvider(month)),
-      );
+      return [
+        SliverToBoxAdapter(
+          child: _Message(
+            AppFailure.from(loaded.error!).message,
+            action: 'Coba lagi',
+            onPressed: () => ref.invalidate(monthTransactionsProvider(month)),
+          ),
+        ),
+      ];
     }
     final all = loaded.value;
-    if (all == null) return const Center(child: CircularProgressIndicator());
+    if (all == null) {
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
     if (all.isEmpty) {
-      return _Message('Belum ada transaksi di ${formatMonth(month)}.');
+      return [
+        SliverToBoxAdapter(
+          child: _Message('Belum ada transaksi di ${formatMonth(month)}.'),
+        ),
+      ];
     }
     final days = groupByDay(filterTransactions(all, filter, categories));
     if (days.isEmpty) {
-      return _Message(
-        'Tidak ada transaksi yang cocok dengan filter.',
-        action: 'Hapus filter',
-        onPressed: () => setState(() => _filter = const HistoryFilter()),
-      );
+      return [
+        SliverToBoxAdapter(
+          child: _Message(
+            'Tidak ada transaksi yang cocok dengan filter.',
+            action: 'Hapus filter',
+            onPressed: () => setState(() => _filter = const HistoryFilter()),
+          ),
+        ),
+      ];
     }
 
     final today = ref.watch(clockProvider)();
-    final rows = <Object>[
-      for (final (:day, :items) in days) ...[day, ...items],
+    return [
+      SliverList.builder(
+        itemCount: days.length,
+        itemBuilder: (context, index) {
+          final (:day, :items) = days[index];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                child: Text(
+                  formatDay(day, today: today),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              GroupedSection(
+                separatorIndent: 66,
+                children: [
+                  for (final t in items)
+                    _TransactionTile(
+                      t,
+                      wallets: wallets,
+                      categories: categories,
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     ];
-    return ListView.builder(
-      // Another month or filter starts at the top again.
-      key: ValueKey((month, filter.walletId, filter.categoryId)),
-      // Keeps the last row clear of the floating button.
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: rows.length,
-      itemBuilder: (context, index) => switch (rows[index]) {
-        final Transaction t => _TransactionTile(
-          t,
-          wallets: wallets,
-          categories: categories,
-        ),
-        final day => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            formatDay(day as DateTime, today: today),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
-      },
-    );
   }
 }
 
@@ -184,26 +215,37 @@ class _MonthPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     void move(int delta) => ref.read(historyMonthProvider.notifier).move(delta);
-    return Row(
-      children: [
-        IconButton(
-          tooltip: 'Bulan sebelumnya',
-          icon: const Icon(Icons.chevron_left),
-          onPressed: () => move(-1),
-        ),
-        Expanded(
-          child: Text(
-            formatMonth(month),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: GlassSurface(
+          shape: const StadiumBorder(),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Bulan sebelumnya',
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () => move(-1),
+              ),
+              Expanded(
+                child: Text(
+                  formatMonth(month),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.rowTitle.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Bulan berikutnya',
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: () => move(1),
+              ),
+            ],
           ),
         ),
-        IconButton(
-          tooltip: 'Bulan berikutnya',
-          icon: const Icon(Icons.chevron_right),
-          onPressed: () => move(1),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -221,21 +263,86 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:title, :subtitle, :amount) = describeTransaction(
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (:title, :subtitle, :amount, :wallet) = describeTransaction(
       transaction,
       wallets: wallets,
       categories: categories,
     );
+
+    final ids = {for (final line in transaction.lines) line.categoryId};
+    final Category? category = ids.length == 1
+        ? categories.where((c) => c.id == ids.first).firstOrNull
+        : null;
+    final IconData icon;
+    final Color glyph;
+    final Color fill;
+    if (transaction.type == TransactionType.transfer) {
+      icon = Icons.swap_horiz_rounded;
+      glyph = colors.accent;
+      fill = colors.accentSoft;
+    } else if (category == null) {
+      icon = Icons.category_outlined;
+      glyph = colors.accent;
+      fill = colors.accentSoft;
+    } else {
+      icon = categoryIcon(category.icon);
+      glyph = categoryColor(category.color, colors.ink2);
+      fill = glyph.withValues(alpha: dark ? 0.22 : 0.14);
+    }
+
     return ListTile(
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: TrailingAmount(
-        amount,
-        color: switch (transaction.type) {
-          TransactionType.expense => Theme.of(context).colorScheme.error,
-          TransactionType.income => const Color(0xFF2E7D32),
-          TransactionType.transfer => null,
-        },
+      key: ValueKey('transaction-${transaction.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 64,
+      horizontalTitleGap: 12,
+      minLeadingWidth: 38,
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+        child: Icon(icon, size: 20, color: glyph),
+      ),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.rowTitle.copyWith(color: colors.ink),
+      ),
+      subtitle: Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption.copyWith(color: colors.ink2),
+      ),
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          TrailingAmount(
+            amount,
+            color: switch (transaction.type) {
+              TransactionType.expense => colors.ink,
+              TransactionType.income => colors.income,
+              TransactionType.transfer => colors.ink2,
+            },
+          ),
+          if (wallet != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+              ),
+              child: Text(
+                wallet,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: AppTypography.caption.copyWith(color: colors.ink2),
+              ),
+            ),
+        ],
       ),
       onTap: () => context.push(Routes.transaksiUbah(transaction.id)),
     );
@@ -251,12 +358,17 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         spacing: 16,
         children: [
-          Text(text, textAlign: TextAlign.center),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge!
+                .copyWith(color: AppColors.of(context).ink2),
+          ),
           if (action != null)
             OutlinedButton(onPressed: onPressed, child: Text(action!)),
         ],

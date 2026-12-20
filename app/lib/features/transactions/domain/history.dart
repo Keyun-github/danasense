@@ -51,8 +51,10 @@ List<({DateTime day, List<Transaction> items})> groupByDay(
   return days;
 }
 
-/// The texts of one row in Riwayat.
-({String title, String subtitle, String amount}) describeTransaction(
+/// The texts of one row in Riwayat. [wallet] goes under the amount; a
+/// transfer has none because its title already names both wallets.
+({String title, String subtitle, String amount, String? wallet})
+describeTransaction(
   Transaction t, {
   required List<Wallet> wallets,
   required List<Category> categories,
@@ -66,6 +68,7 @@ List<({DateTime day, List<Transaction> items})> groupByDay(
       title: '${walletName(t.walletId)} → ${walletName(t.toWalletId)}',
       subtitle: t.type.label,
       amount: amount,
+      wallet: null,
     );
   }
 
@@ -75,8 +78,9 @@ List<({DateTime day, List<Transaction> items})> groupByDay(
       : categories.where((c) => ids.contains(c.id)).firstOrNull?.name ?? '-';
   return (
     title: t.merchantOrParty ?? t.lines.firstOrNull?.description ?? category,
-    subtitle: '$category · ${walletName(t.walletId)}',
+    subtitle: category,
     // U+2212, as wide as the plus.
     amount: '${t.type == TransactionType.expense ? '\u2212' : '+'}$amount',
+    wallet: walletName(t.walletId),
   );
 }

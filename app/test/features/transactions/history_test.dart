@@ -94,13 +94,13 @@ void main() {
   });
 
   group('describeTransaction', () {
-    (String, String, String) describe(Transaction t) {
-      final (:title, :subtitle, :amount) = describeTransaction(
+    (String, String, String, String?) describe(Transaction t) {
+      final (:title, :subtitle, :amount, :wallet) = describeTransaction(
         t,
         wallets: wallets,
         categories: categories,
       );
-      return (title, subtitle, amount);
+      return (title, subtitle, amount, wallet);
     }
 
     Transaction expense({String? merchant, String? description}) =>
@@ -111,20 +111,22 @@ void main() {
         );
 
     test('expense: merchant, else description, else category', () {
-      const subtitle = 'Jajan & kopi · BCA';
+      const subtitle = 'Jajan & kopi';
       // U+2212, not a hyphen.
       const amount = '\u2212Rp25.000';
       expect(describe(expense(merchant: 'Kopi Tuku', description: 'Es')), (
         'Kopi Tuku',
         subtitle,
         amount,
+        'BCA',
       ));
       expect(describe(expense(description: 'Es kopi')), (
         'Es kopi',
         subtitle,
         amount,
+        'BCA',
       ));
-      expect(describe(expense()), ('Jajan & kopi', subtitle, amount));
+      expect(describe(expense()), ('Jajan & kopi', subtitle, amount, 'BCA'));
     });
 
     test('income', () {
@@ -137,27 +139,34 @@ void main() {
             lines: [testLine(categoryId: 'gaji', amount: 5000000)],
           ),
         ),
-        ('PT Maju', 'Gaji · BCA', '+Rp5.000.000'),
+        ('PT Maju', 'Gaji', '+Rp5.000.000', 'BCA'),
       );
     });
 
     test('transfer', () {
-      expect(describe(transfer), ('BCA → GoPay', 'Pindah dana', 'Rp50.000'));
+      expect(describe(transfer), (
+        'BCA → GoPay',
+        'Pindah dana',
+        'Rp50.000',
+        null,
+      ));
     });
 
     test('lines in several categories', () {
       expect(describe(spend('t', ['kopi', 'bensin'])), (
         'Beberapa kategori',
-        'Beberapa kategori · BCA',
+        'Beberapa kategori',
         '\u2212Rp50.000',
+        'BCA',
       ));
     });
 
     test('several lines in one category', () {
       expect(describe(spend('t', ['kopi', 'kopi'])), (
         'Jajan & kopi',
-        'Jajan & kopi · BCA',
+        'Jajan & kopi',
         '\u2212Rp50.000',
+        'BCA',
       ));
     });
   });
