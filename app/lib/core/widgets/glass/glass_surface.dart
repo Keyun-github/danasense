@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
 
-/// The three glass levels of the design (spec §6.2).
-enum GlassLevel { glass, strong, frost }
+/// The three glass levels of the design (spec §6.3).
+enum GlassLevel { dark, canvas, strong }
 
 /// The one widget every glass component draws with. It alone decides the
 /// fill, the blur, and the high-contrast fallback.
@@ -13,7 +13,7 @@ class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
     required this.child,
-    this.level = GlassLevel.glass,
+    this.level = GlassLevel.strong,
     this.blur = false,
     this.floating = false,
     this.shape = const RoundedSuperellipseBorder(
@@ -43,11 +43,8 @@ class GlassSurface extends StatelessWidget {
     0, 0, 0, 1, 0,
   ];
 
-  double get _sigma => switch (level) {
-    GlassLevel.glass => 22,
-    GlassLevel.strong => 40,
-    GlassLevel.frost => 24,
-  };
+  double get _sigma => level == GlassLevel.strong ? 40 : 24;
+  double get _saturate => level == GlassLevel.strong ? 1.9 : 1.8;
 
   Widget _clip(Widget child) {
     final s = shape;
@@ -77,29 +74,42 @@ class GlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    final light = Theme.of(context).brightness == Brightness.light;
 
     final (levelFill, levelBorder) = switch (level) {
-      GlassLevel.glass => (colors.glassFill, colors.glassBorder),
-      GlassLevel.strong => (colors.strongFill, colors.strongBorder),
-      GlassLevel.frost => (colors.frostFill, colors.frostBorder),
+      GlassLevel.dark => (colors.tabBar, colors.tabBarBorder),
+      GlassLevel.canvas => (colors.compactBar, null),
+      GlassLevel.strong => (colors.menu, colors.menuBorder),
     };
-    final fillColor = highContrast ? colors.solidSurface : levelFill;
-    final side = BorderSide(
-      color: highContrast ? colors.solidBorder : levelBorder,
-      width: highContrast ? 1 : 0.5,
-      strokeAlign: BorderSide.strokeAlignInside,
-    );
+    final fillColor = highContrast
+        ? (level == GlassLevel.dark ? colors.tabBarSolid : colors.card)
+        : levelFill;
+    final BorderSide side;
+    if (highContrast) {
+      side = BorderSide(
+        color: colors.firmBorder,
+        strokeAlign: BorderSide.strokeAlignInside,
+      );
+    } else if (levelBorder == null) {
+      side = BorderSide.none.copyWith(
+        strokeAlign: BorderSide.strokeAlignInside,
+      );
+    } else {
+      side = BorderSide(
+        color: levelBorder,
+        width: 0.5,
+        strokeAlign: BorderSide.strokeAlignInside,
+      );
+    }
 
     Widget content = child;
-    if (light && level == GlassLevel.glass && !highContrast) {
+    if (level == GlassLevel.dark && !highContrast) {
       content = DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0x59FFFFFF), Color(0x00FFFFFF)],
-            stops: [0, 0.35],
+            colors: [Color(0x1AFFFFFF), Color(0x00FFFFFF)],
+            stops: [0, 0.5],
           ),
         ),
         child: content,
@@ -118,7 +128,7 @@ class GlassSurface extends StatelessWidget {
     if (blur && !highContrast) {
       surface = BackdropFilter(
         filter: ImageFilter.compose(
-          outer: ColorFilter.matrix(_saturation(1.8)),
+          outer: ColorFilter.matrix(_saturation(_saturate)),
           inner: ImageFilter.blur(sigmaX: _sigma, sigmaY: _sigma),
         ),
         child: surface,
@@ -127,18 +137,22 @@ class GlassSurface extends StatelessWidget {
 
     surface = _clip(surface);
 
-    if (floating && !highContrast) {
+    final shadow = switch (level) {
+      GlassLevel.dark => BoxShadow(
+        color: colors.tabBarShadow,
+        blurRadius: 34,
+        offset: const Offset(0, 14),
+      ),
+      GlassLevel.strong => BoxShadow(
+        color: colors.menuShadow,
+        blurRadius: 60,
+        offset: const Offset(0, 24),
+      ),
+      GlassLevel.canvas => null,
+    };
+    if (floating && !highContrast && shadow != null) {
       surface = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: shape,
-          shadows: [
-            BoxShadow(
-              color: colors.shadow,
-              blurRadius: 30,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
+        decoration: ShapeDecoration(shape: shape, shadows: [shadow]),
         child: surface,
       );
     }

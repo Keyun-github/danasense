@@ -43,7 +43,7 @@ Future<T?> showGlassMenu<T>(
       anchor: anchor,
       items: items,
       header: header,
-      scrim: AppColors.of(context).scrim,
+      scrim: AppColors.of(context).menuScrim,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     ),
@@ -250,7 +250,7 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
           children: [
             if (widget.header != null) ...[
               widget.header!,
-              Divider(height: 1, thickness: 0.5, color: colors.separator),
+              Divider(height: 1, thickness: 0.5, color: colors.menuSeparator),
             ],
             Flexible(
               child: LayoutBuilder(

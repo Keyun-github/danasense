@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
-import 'glass_surface.dart';
+import '../solid/solid_surface.dart';
 
-/// A frost box of rows with inset hairline separators between them.
+/// A solid box of rows with inset hairline separators between them.
 class GroupedSection extends StatelessWidget {
   const GroupedSection({
     super.key,
@@ -20,12 +20,11 @@ class GroupedSection extends StatelessWidget {
   Widget build(BuildContext context) {
     // High contrast: firmer, solid separators (spec §9).
     final firm = MediaQuery.highContrastOf(context);
-    final line = firm ? AppColors.of(context).solidBorder : null;
+    final line = firm ? AppColors.of(context).firmBorder : null;
     final weight = firm ? 1.0 : 0.5;
     return Padding(
       padding: margin,
-      child: GlassSurface(
-        level: GlassLevel.frost,
+      child: SolidSurface(
         child: Material(
           type: MaterialType.transparency,
           child: Column(

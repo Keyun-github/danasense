@@ -1,202 +1,322 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Every color token of the glass design (spec §6.1-§6.3), light and dark.
+/// Every color token of the v3 design (spec §6.1), light and dark.
 /// Read it with [AppColors.of]; the theme carries it as an extension.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.canvas,
+    required this.card,
+    required this.cardBorder,
     required this.ink,
     required this.ink2,
     required this.ink3,
     required this.separator,
-    required this.accent,
-    required this.onAccent,
-    required this.accentSoft,
-    required this.tabPill,
+    required this.well,
+    required this.roundButton,
+    required this.chipBorder,
+    required this.selected,
+    required this.onSelected,
+    required this.onSelectedSecondary,
     required this.segmentTrack,
-    required this.segmentSelected,
-    required this.sheetCell,
+    required this.hero,
+    required this.onHero,
+    required this.onHeroSecondary,
+    required this.heroButton,
+    required this.heroAction,
+    required this.onHeroAction,
     required this.income,
+    required this.expense,
     required this.danger,
-    required this.scrim,
-    required this.gradientA,
-    required this.gradientB,
-    required this.glassFill,
-    required this.glassBorder,
-    required this.strongFill,
-    required this.strongBorder,
-    required this.frostFill,
-    required this.frostBorder,
-    required this.solidSurface,
-    required this.solidBorder,
-    required this.shadow,
+    required this.tabBar,
+    required this.tabBarBorder,
+    required this.tabIcon,
+    required this.tabPill,
+    required this.onTabPill,
+    required this.menu,
+    required this.menuBorder,
+    required this.menuSeparator,
+    required this.sheet,
+    required this.sheetCell,
+    required this.compactBar,
+    required this.menuScrim,
+    required this.sheetBackdrop,
+    required this.tabBarSolid,
+    required this.firmBorder,
+    required this.tabBarShadow,
+    required this.menuShadow,
+    required this.sheetShadow,
   });
 
   final Color canvas;
+  final Color card;
+  final Color cardBorder;
   final Color ink;
   final Color ink2;
 
   /// Decoration only (chevrons, icon placeholders), never text.
   final Color ink3;
   final Color separator;
-  final Color accent;
-  final Color onAccent;
-  final Color accentSoft;
-  final Color tabPill;
+  final Color well;
+  final Color roundButton;
+  final Color chipBorder;
+  final Color selected;
+  final Color onSelected;
+  final Color onSelectedSecondary;
   final Color segmentTrack;
-
-  /// Opaque fill of the selected segment, so it reads on the track.
-  final Color segmentSelected;
-  final Color sheetCell;
+  final Color hero;
+  final Color onHero;
+  final Color onHeroSecondary;
+  final Color heroButton;
+  final Color heroAction;
+  final Color onHeroAction;
   final Color income;
+  final Color expense;
   final Color danger;
-  final Color scrim;
-  final Color gradientA;
-  final Color gradientB;
-  final Color glassFill;
-  final Color glassBorder;
-  final Color strongFill;
-  final Color strongBorder;
-  final Color frostFill;
-  final Color frostBorder;
+  final Color tabBar;
+  final Color tabBarBorder;
+  final Color tabIcon;
+  final Color tabPill;
+  final Color onTabPill;
+  final Color menu;
+  final Color menuBorder;
+  final Color menuSeparator;
+  final Color sheet;
+  final Color sheetCell;
+  final Color compactBar;
+  final Color menuScrim;
+  final Color sheetBackdrop;
 
-  /// Opaque stand-in for glass under high contrast, and for menus.
-  final Color solidSurface;
-  final Color solidBorder;
-  final Color shadow;
+  /// Opaque stand-in for the dark tab bar under high contrast.
+  final Color tabBarSolid;
+
+  /// Border and separator under high contrast.
+  final Color firmBorder;
+  final Color tabBarShadow;
+  final Color menuShadow;
+  final Color sheetShadow;
 
   static const AppColors light = AppColors(
-    canvas: Color(0xFFF2F2F7),
-    ink: Color(0xFF1D1D1F),
-    ink2: Color(0xFF5E5E63),
+    canvas: Color(0xFFF2F2F4),
+    card: Color(0xFFFFFFFF),
+    cardBorder: Color(0xFFE8E8EC),
+    ink: Color(0xFF1C1C1E),
+    ink2: Color(0xFF66666B),
     ink3: Color(0xFFAEAEB2),
-    separator: Color.fromRGBO(60, 60, 67, 0.18),
-    accent: Color(0xFF1D1D1F),
-    onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color.fromRGBO(118, 118, 128, 0.14),
-    tabPill: Color.fromRGBO(0, 0, 0, 0.07),
-    segmentTrack: Color.fromRGBO(118, 118, 128, 0.14),
-    segmentSelected: Color(0xFFFFFFFF),
-    sheetCell: Color.fromRGBO(255, 255, 255, 0.72),
-    income: Color(0xFF1F7A35),
+    separator: Color(0xFFEDEDF0),
+    well: Color(0xFFF2F2F4),
+    roundButton: Color(0xFFE5E5EA),
+    chipBorder: Color(0xFFE2E2E7),
+    selected: Color(0xFF1C1C1E),
+    onSelected: Color(0xFFFFFFFF),
+    onSelectedSecondary: Color.fromRGBO(255, 255, 255, 0.66),
+    segmentTrack: Color(0xFFE5E5EA),
+    hero: Color(0xFF000000),
+    onHero: Color(0xFFFFFFFF),
+    onHeroSecondary: Color.fromRGBO(255, 255, 255, 0.64),
+    heroButton: Color.fromRGBO(255, 255, 255, 0.14),
+    heroAction: Color(0xFF5AD67D),
+    onHeroAction: Color(0xFF062A12),
+    income: Color(0xFF17803D),
+    expense: Color(0xFFC4001A),
     danger: Color(0xFFC4001A),
-    scrim: Color.fromRGBO(0, 0, 0, 0.10),
-    gradientA: Color.fromRGBO(140, 180, 255, 0.55),
-    gradientB: Color.fromRGBO(168, 170, 255, 0.45),
-    glassFill: Color.fromRGBO(255, 255, 255, 0.52),
-    glassBorder: Color.fromRGBO(255, 255, 255, 0.75),
-    strongFill: Color.fromRGBO(250, 250, 253, 0.76),
-    strongBorder: Color.fromRGBO(255, 255, 255, 0.60),
-    frostFill: Color.fromRGBO(255, 255, 255, 0.80),
-    frostBorder: Color.fromRGBO(255, 255, 255, 0.60),
-    solidSurface: Color(0xFFFFFFFF),
-    solidBorder: Color.fromRGBO(60, 60, 67, 0.45),
-    shadow: Color.fromRGBO(0, 0, 0, 0.12),
+    tabBar: Color.fromRGBO(22, 22, 24, 0.80),
+    tabBarBorder: Color.fromRGBO(255, 255, 255, 0.12),
+    tabIcon: Color.fromRGBO(255, 255, 255, 0.80),
+    tabPill: Color(0xFFFFFFFF),
+    onTabPill: Color(0xFF1C1C1E),
+    menu: Color.fromRGBO(250, 250, 252, 0.80),
+    menuBorder: Color.fromRGBO(255, 255, 255, 0.85),
+    menuSeparator: Color.fromRGBO(60, 60, 67, 0.14),
+    sheet: Color.fromRGBO(244, 244, 246, 0.94),
+    sheetCell: Color(0xFFFFFFFF),
+    compactBar: Color.fromRGBO(242, 242, 244, 0.80),
+    menuScrim: Color.fromRGBO(0, 0, 0, 0.14),
+    sheetBackdrop: Color.fromRGBO(0, 0, 0, 0.30),
+    tabBarSolid: Color(0xFF161618),
+    firmBorder: Color.fromRGBO(60, 60, 67, 0.45),
+    tabBarShadow: Color.fromRGBO(0, 0, 0, 0.24),
+    menuShadow: Color.fromRGBO(0, 0, 0, 0.20),
+    sheetShadow: Color.fromRGBO(0, 0, 0, 0.18),
   );
 
   static const AppColors dark = AppColors(
     canvas: Color(0xFF000000),
+    card: Color(0xFF1C1C1E),
+    cardBorder: Color.fromRGBO(255, 255, 255, 0.06),
     ink: Color(0xFFF5F5F7),
     ink2: Color(0xFFA1A1A6),
     ink3: Color(0xFF636366),
-    separator: Color.fromRGBO(84, 84, 88, 0.55),
-    accent: Color(0xFFF5F5F7),
-    onAccent: Color(0xFF000000),
-    accentSoft: Color.fromRGBO(255, 255, 255, 0.12),
-    tabPill: Color.fromRGBO(255, 255, 255, 0.13),
-    segmentTrack: Color.fromRGBO(118, 118, 128, 0.26),
-    segmentSelected: Color(0xFF636366),
-    sheetCell: Color.fromRGBO(255, 255, 255, 0.07),
-    income: Color(0xFF30D158),
+    separator: Color.fromRGBO(255, 255, 255, 0.08),
+    well: Color(0xFF2C2C2E),
+    roundButton: Color(0xFF2C2C2E),
+    chipBorder: Color.fromRGBO(255, 255, 255, 0.08),
+    selected: Color(0xFFF5F5F7),
+    onSelected: Color(0xFF000000),
+    onSelectedSecondary: Color.fromRGBO(0, 0, 0, 0.60),
+    segmentTrack: Color(0xFF2C2C2E),
+    hero: Color(0xFF2C2C2E),
+    onHero: Color(0xFFFFFFFF),
+    onHeroSecondary: Color.fromRGBO(255, 255, 255, 0.64),
+    heroButton: Color.fromRGBO(255, 255, 255, 0.12),
+    heroAction: Color(0xFF5AD67D),
+    onHeroAction: Color(0xFF062A12),
+    income: Color(0xFF5AD67D),
+    expense: Color(0xFFFF6961),
     danger: Color(0xFFFF6961),
-    scrim: Color.fromRGBO(0, 0, 0, 0.35),
-    gradientA: Color.fromRGBO(55, 95, 215, 0.55),
-    gradientB: Color.fromRGBO(85, 85, 210, 0.42),
-    glassFill: Color.fromRGBO(44, 44, 48, 0.48),
-    glassBorder: Color.fromRGBO(255, 255, 255, 0.14),
-    strongFill: Color.fromRGBO(30, 30, 33, 0.74),
-    strongBorder: Color.fromRGBO(255, 255, 255, 0.10),
-    frostFill: Color.fromRGBO(28, 28, 30, 0.78),
-    frostBorder: Color.fromRGBO(255, 255, 255, 0.10),
-    solidSurface: Color(0xFF1C1C1E),
-    solidBorder: Color.fromRGBO(235, 235, 245, 0.35),
-    shadow: Color.fromRGBO(0, 0, 0, 0.50),
+    tabBar: Color.fromRGBO(44, 44, 46, 0.80),
+    tabBarBorder: Color.fromRGBO(255, 255, 255, 0.12),
+    tabIcon: Color.fromRGBO(255, 255, 255, 0.76),
+    tabPill: Color(0xFFF5F5F7),
+    onTabPill: Color(0xFF000000),
+    menu: Color.fromRGBO(40, 40, 42, 0.82),
+    menuBorder: Color.fromRGBO(255, 255, 255, 0.12),
+    menuSeparator: Color.fromRGBO(255, 255, 255, 0.10),
+    sheet: Color.fromRGBO(28, 28, 30, 0.94),
+    sheetCell: Color(0xFF2C2C2E),
+    compactBar: Color.fromRGBO(0, 0, 0, 0.72),
+    menuScrim: Color.fromRGBO(0, 0, 0, 0.40),
+    sheetBackdrop: Color.fromRGBO(0, 0, 0, 0.60),
+    tabBarSolid: Color(0xFF2C2C2E),
+    firmBorder: Color.fromRGBO(235, 235, 245, 0.35),
+    tabBarShadow: Color.fromRGBO(0, 0, 0, 0.60),
+    menuShadow: Color.fromRGBO(0, 0, 0, 0.60),
+    sheetShadow: Color.fromRGBO(0, 0, 0, 0.18),
   );
 
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>()!;
 
   List<Color> get _all => [
-    canvas, ink, ink2, ink3, separator, accent, onAccent, accentSoft, tabPill,
+    canvas,
+    card,
+    cardBorder,
+    ink,
+    ink2,
+    ink3,
+    separator,
+    well,
+    roundButton,
+    chipBorder,
+    selected,
+    onSelected,
+    onSelectedSecondary,
     segmentTrack,
-    segmentSelected,
-    sheetCell,
+    hero,
+    onHero,
+    onHeroSecondary,
+    heroButton,
+    heroAction,
+    onHeroAction,
     income,
+    expense,
     danger,
-    scrim,
-    gradientA,
-    gradientB,
-    glassFill, glassBorder, strongFill, strongBorder, frostFill, frostBorder,
-    solidSurface, solidBorder, shadow, //
+    tabBar,
+    tabBarBorder,
+    tabIcon,
+    tabPill,
+    onTabPill,
+    menu,
+    menuBorder,
+    menuSeparator,
+    sheet,
+    sheetCell,
+    compactBar,
+    menuScrim,
+    sheetBackdrop,
+    tabBarSolid,
+    firmBorder,
+    tabBarShadow,
+    menuShadow,
+    sheetShadow,
   ];
 
   @override
   AppColors copyWith({
     Color? canvas,
+    Color? card,
+    Color? cardBorder,
     Color? ink,
     Color? ink2,
     Color? ink3,
     Color? separator,
-    Color? accent,
-    Color? onAccent,
-    Color? accentSoft,
-    Color? tabPill,
+    Color? well,
+    Color? roundButton,
+    Color? chipBorder,
+    Color? selected,
+    Color? onSelected,
+    Color? onSelectedSecondary,
     Color? segmentTrack,
-    Color? segmentSelected,
-    Color? sheetCell,
+    Color? hero,
+    Color? onHero,
+    Color? onHeroSecondary,
+    Color? heroButton,
+    Color? heroAction,
+    Color? onHeroAction,
     Color? income,
+    Color? expense,
     Color? danger,
-    Color? scrim,
-    Color? gradientA,
-    Color? gradientB,
-    Color? glassFill,
-    Color? glassBorder,
-    Color? strongFill,
-    Color? strongBorder,
-    Color? frostFill,
-    Color? frostBorder,
-    Color? solidSurface,
-    Color? solidBorder,
-    Color? shadow,
+    Color? tabBar,
+    Color? tabBarBorder,
+    Color? tabIcon,
+    Color? tabPill,
+    Color? onTabPill,
+    Color? menu,
+    Color? menuBorder,
+    Color? menuSeparator,
+    Color? sheet,
+    Color? sheetCell,
+    Color? compactBar,
+    Color? menuScrim,
+    Color? sheetBackdrop,
+    Color? tabBarSolid,
+    Color? firmBorder,
+    Color? tabBarShadow,
+    Color? menuShadow,
+    Color? sheetShadow,
   }) {
     return AppColors(
       canvas: canvas ?? this.canvas,
+      card: card ?? this.card,
+      cardBorder: cardBorder ?? this.cardBorder,
       ink: ink ?? this.ink,
       ink2: ink2 ?? this.ink2,
       ink3: ink3 ?? this.ink3,
       separator: separator ?? this.separator,
-      accent: accent ?? this.accent,
-      onAccent: onAccent ?? this.onAccent,
-      accentSoft: accentSoft ?? this.accentSoft,
-      tabPill: tabPill ?? this.tabPill,
+      well: well ?? this.well,
+      roundButton: roundButton ?? this.roundButton,
+      chipBorder: chipBorder ?? this.chipBorder,
+      selected: selected ?? this.selected,
+      onSelected: onSelected ?? this.onSelected,
+      onSelectedSecondary: onSelectedSecondary ?? this.onSelectedSecondary,
       segmentTrack: segmentTrack ?? this.segmentTrack,
-      segmentSelected: segmentSelected ?? this.segmentSelected,
-      sheetCell: sheetCell ?? this.sheetCell,
+      hero: hero ?? this.hero,
+      onHero: onHero ?? this.onHero,
+      onHeroSecondary: onHeroSecondary ?? this.onHeroSecondary,
+      heroButton: heroButton ?? this.heroButton,
+      heroAction: heroAction ?? this.heroAction,
+      onHeroAction: onHeroAction ?? this.onHeroAction,
       income: income ?? this.income,
+      expense: expense ?? this.expense,
       danger: danger ?? this.danger,
-      scrim: scrim ?? this.scrim,
-      gradientA: gradientA ?? this.gradientA,
-      gradientB: gradientB ?? this.gradientB,
-      glassFill: glassFill ?? this.glassFill,
-      glassBorder: glassBorder ?? this.glassBorder,
-      strongFill: strongFill ?? this.strongFill,
-      strongBorder: strongBorder ?? this.strongBorder,
-      frostFill: frostFill ?? this.frostFill,
-      frostBorder: frostBorder ?? this.frostBorder,
-      solidSurface: solidSurface ?? this.solidSurface,
-      solidBorder: solidBorder ?? this.solidBorder,
-      shadow: shadow ?? this.shadow,
+      tabBar: tabBar ?? this.tabBar,
+      tabBarBorder: tabBarBorder ?? this.tabBarBorder,
+      tabIcon: tabIcon ?? this.tabIcon,
+      tabPill: tabPill ?? this.tabPill,
+      onTabPill: onTabPill ?? this.onTabPill,
+      menu: menu ?? this.menu,
+      menuBorder: menuBorder ?? this.menuBorder,
+      menuSeparator: menuSeparator ?? this.menuSeparator,
+      sheet: sheet ?? this.sheet,
+      sheetCell: sheetCell ?? this.sheetCell,
+      compactBar: compactBar ?? this.compactBar,
+      menuScrim: menuScrim ?? this.menuScrim,
+      sheetBackdrop: sheetBackdrop ?? this.sheetBackdrop,
+      tabBarSolid: tabBarSolid ?? this.tabBarSolid,
+      firmBorder: firmBorder ?? this.firmBorder,
+      tabBarShadow: tabBarShadow ?? this.tabBarShadow,
+      menuShadow: menuShadow ?? this.menuShadow,
+      sheetShadow: sheetShadow ?? this.sheetShadow,
     );
   }
 

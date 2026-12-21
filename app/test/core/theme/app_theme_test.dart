@@ -7,24 +7,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('light theme carries the light tokens', () {
-    final theme = buildAppTheme(Brightness.light);
-    expect(theme.extension<AppColors>(), AppColors.light);
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFF2F2F7));
-    expect(theme.colorScheme.primary, const Color(0xFF1D1D1F));
-    expect(theme.colorScheme.onPrimary, const Color(0xFFFFFFFF));
-    expect(theme.colorScheme.error, const Color(0xFFC4001A));
-    expect(AppColors.light.income, const Color(0xFF1F7A35));
+  void checkTokens(Brightness b, AppColors c) {
+    final theme = buildAppTheme(b);
+    expect(theme.extension<AppColors>(), c);
+    expect(theme.scaffoldBackgroundColor, c.canvas);
+    expect(theme.colorScheme.primary, c.selected);
+    expect(theme.colorScheme.onPrimary, c.onSelected);
+    expect(theme.colorScheme.error, c.danger);
+    expect(theme.inputDecorationTheme.fillColor, c.sheetCell);
+    expect(theme.snackBarTheme.backgroundColor, c.selected);
+    expect(theme.snackBarTheme.shape, isA<StadiumBorder>());
+    final seg = theme.segmentedButtonTheme.style!.backgroundColor!;
+    expect(seg.resolve({WidgetState.selected}), c.selected);
+    expect(seg.resolve({}), c.segmentTrack);
+    expect(theme.floatingActionButtonTheme.backgroundColor, c.selected);
+  }
+
+  test('light tokens', () {
+    checkTokens(Brightness.light, AppColors.light);
+    expect(AppColors.light.canvas, const Color(0xFFF2F2F4));
+    expect(AppColors.light.hero, const Color(0xFF000000));
+    expect(AppColors.light.heroAction, const Color(0xFF5AD67D));
+    expect(AppColors.light.income, const Color(0xFF17803D));
+    expect(AppColors.light.expense, const Color(0xFFC4001A));
   });
 
-  test('dark theme carries the dark tokens', () {
-    final theme = buildAppTheme(Brightness.dark);
-    expect(theme.extension<AppColors>(), AppColors.dark);
-    expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
-    expect(theme.colorScheme.primary, const Color(0xFFF5F5F7));
-    expect(theme.colorScheme.onPrimary, const Color(0xFF000000));
-    expect(theme.colorScheme.error, const Color(0xFFFF6961));
-    expect(AppColors.dark.income, const Color(0xFF30D158));
+  test('dark tokens', () {
+    checkTokens(Brightness.dark, AppColors.dark);
+    expect(AppColors.dark.canvas, const Color(0xFF000000));
+    expect(AppColors.dark.hero, const Color(0xFF2C2C2E));
+    expect(AppColors.dark.income, const Color(0xFF5AD67D));
+    expect(AppColors.dark.expense, const Color(0xFFFF6961));
+  });
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  test('text on the hero card and the red amounts reach 4.5:1', () {
+    for (final c in [AppColors.light, AppColors.dark]) {
+      final secondary = Color.alphaBlend(c.onHeroSecondary, c.hero);
+      expect(contrast(secondary, c.hero), greaterThanOrEqualTo(4.5));
+      expect(contrast(c.expense, c.card), greaterThanOrEqualTo(4.5));
+      expect(contrast(c.income, c.card), greaterThanOrEqualTo(4.5));
+    }
   });
 
   test('type scale follows the spec', () {
@@ -67,11 +95,11 @@ void main() {
       final c = brightness == Brightness.light
           ? AppColors.light
           : AppColors.dark;
-      test('${brightness.name}: opaque accent fill, onAccent glyph', () {
+      test('${brightness.name}: opaque selected fill, onSelected glyph', () {
         final fab = buildAppTheme(brightness).floatingActionButtonTheme;
-        expect(fab.backgroundColor, c.accent);
+        expect(fab.backgroundColor, c.selected);
         expect(fab.backgroundColor!.a, 1.0);
-        expect(fab.foregroundColor, c.onAccent);
+        expect(fab.foregroundColor, c.onSelected);
       });
 
       testWidgets('${brightness.name}: a pumped extended FAB is opaque', (
@@ -94,41 +122,10 @@ void main() {
             matching: find.byType(Material),
           ),
         );
-        expect(material.color, c.accent);
+        expect(material.color, c.selected);
         expect(material.color!.a, 1.0);
       });
     }
-  });
-
-  group('segmented button', () {
-    double contrast(Color a, Color b) {
-      final la = a.computeLuminance(), lb = b.computeLuminance();
-      final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
-      return (hi + 0.05) / (lo + 0.05);
-    }
-
-    void check(Brightness brightness, AppColors c, double minContrast) {
-      final style = buildAppTheme(brightness).segmentedButtonTheme.style!;
-      final selected = style.backgroundColor!.resolve({WidgetState.selected})!;
-      final unselected = style.backgroundColor!.resolve({})!;
-      expect(selected, c.segmentSelected);
-      expect(unselected, c.segmentTrack);
-      expect(selected.a, 1.0);
-      final s = Color.alphaBlend(selected, c.canvas);
-      final u = Color.alphaBlend(unselected, c.canvas);
-      expect(s.computeLuminance(), greaterThan(u.computeLuminance()));
-      expect(contrast(s, u), greaterThanOrEqualTo(minContrast));
-    }
-
-    test('dark: the selected segment is visibly lighter', () {
-      expect(AppColors.dark.segmentSelected, const Color(0xFF636366));
-      check(Brightness.dark, AppColors.dark, 2.0);
-    });
-
-    test('light: the selected segment is visibly lighter', () {
-      expect(AppColors.light.segmentSelected, const Color(0xFFFFFFFF));
-      check(Brightness.light, AppColors.light, 1.2);
-    });
   });
 
   testWidgets('the Inter license is registered', (tester) async {

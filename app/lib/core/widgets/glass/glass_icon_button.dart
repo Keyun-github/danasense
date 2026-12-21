@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'glass_surface.dart';
+import '../../theme/app_colors.dart';
+import '../solid/solid_surface.dart';
 
-/// A round glass icon button: a 44-dp glass circle inside a 48-dp touch target.
+/// A round icon button: a 44-dp solid circle inside a 48-dp touch target.
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -22,11 +23,13 @@ class GlassIconButton extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          const SizedBox.square(
+          SizedBox.square(
             dimension: 44,
-            child: GlassSurface(
-              shape: CircleBorder(),
-              child: SizedBox.expand(),
+            child: SolidSurface(
+              color: AppColors.of(context).roundButton,
+              bordered: false,
+              shape: const CircleBorder(),
+              child: const SizedBox.expand(),
             ),
           ),
           IconButton(

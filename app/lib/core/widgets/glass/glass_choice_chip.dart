@@ -4,7 +4,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../choice_field.dart';
 import 'glass_menu.dart';
-import 'glass_surface.dart';
+import '../solid/solid_surface.dart';
 
 /// A filter chip that opens a glass menu. Same contract as [ChoiceField]: a
 /// value that is not among [choices] counts as nothing chosen (the chip shows
@@ -71,7 +71,7 @@ class GlassChoiceChip<T extends Object> extends StatelessWidget {
             heightFactor: 1,
             child: SizedBox(
               height: 44,
-              child: GlassSurface(
+              child: SolidSurface(
                 shape: const StadiumBorder(),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),

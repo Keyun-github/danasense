@@ -28,13 +28,13 @@ ThemeData buildAppTheme(Brightness brightness) {
 
   final scheme = ColorScheme(
     brightness: brightness,
-    primary: c.accent,
-    onPrimary: c.onAccent,
-    primaryContainer: c.accentSoft,
+    primary: c.selected,
+    onPrimary: c.onSelected,
+    primaryContainer: c.well,
     onPrimaryContainer: c.ink,
     secondary: c.ink2,
-    onSecondary: c.onAccent,
-    secondaryContainer: c.tabPill,
+    onSecondary: c.onSelected,
+    secondaryContainer: c.well,
     onSecondaryContainer: c.ink,
     tertiary: c.income,
     error: c.danger,
@@ -47,21 +47,11 @@ ThemeData buildAppTheme(Brightness brightness) {
     inverseSurface: c.ink,
     onInverseSurface: c.canvas,
     surfaceTint: const Color(0x00000000),
-    surfaceContainerLowest: isLight
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF0C0C0E),
-    surfaceContainerLow: isLight
-        ? const Color(0xFFFAFAFC)
-        : const Color(0xFF1C1C1E),
-    surfaceContainer: isLight
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF1C1C1E),
-    surfaceContainerHigh: isLight
-        ? const Color(0xFFF7F7FA)
-        : const Color(0xFF2C2C2E),
-    surfaceContainerHighest: isLight
-        ? const Color(0xFFEDEDF2)
-        : const Color(0xFF3A3A3C),
+    surfaceContainerLowest: c.card,
+    surfaceContainerLow: c.card,
+    surfaceContainer: c.card,
+    surfaceContainerHigh: c.card,
+    surfaceContainerHighest: c.card,
   );
 
   final base = ThemeData(brightness: brightness, useMaterial3: true).textTheme
@@ -120,9 +110,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     colorScheme: scheme,
     textTheme: textTheme,
     scaffoldBackgroundColor: c.canvas,
-    canvasColor: c.solidSurface,
+    canvasColor: c.card,
     splashFactory: NoSplash.splashFactory,
-    highlightColor: c.tabPill,
+    highlightColor: c.well,
     extensions: [c],
     appBarTheme: AppBarTheme(
       backgroundColor: c.canvas,
@@ -137,9 +127,9 @@ ThemeData buildAppTheme(Brightness brightness) {
       style: noSplashButton.merge(
         FilledButton.styleFrom(
           shape: stadium,
-          minimumSize: const Size(0, 50),
-          backgroundColor: c.accent,
-          foregroundColor: c.onAccent,
+          minimumSize: const Size(0, 44),
+          backgroundColor: c.selected,
+          foregroundColor: c.onSelected,
         ),
       ),
     ),
@@ -170,34 +160,51 @@ ThemeData buildAppTheme(Brightness brightness) {
       focusedErrorBorder: errorBorder,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: c.accent,
-      foregroundColor: c.onAccent,
+      backgroundColor: c.selected,
+      foregroundColor: c.onSelected,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       selectedIcon: const SizedBox.shrink(),
       style: ButtonStyle(
         shape: const WidgetStatePropertyAll(stadium),
         side: const WidgetStatePropertyAll(BorderSide.none),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? c.segmentSelected
+              ? c.selected
               : c.segmentTrack,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? c.onSelected : c.ink,
         ),
       ),
     ),
+    // A theme cannot blur: the popup menus and dialogs are plain cards until
+    // Task 4 (glass confirm dialog) and Part 2 (menus).
     popupMenuTheme: PopupMenuThemeData(
-      color: c.solidSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: c.solidSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      backgroundColor: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    cardTheme: CardThemeData(
+      color: c.card,
+      elevation: 0,
+      shadowColor: const Color(0x00000000),
+      surfaceTintColor: const Color(0x00000000),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: c.cardBorder),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: c.ink,
-      contentTextStyle: textTheme.bodyMedium?.copyWith(color: c.onAccent),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      backgroundColor: c.selected,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: c.onSelected),
+      shape: stadium,
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     ),
     expansionTileTheme: ExpansionTileThemeData(
@@ -212,18 +219,14 @@ ThemeData buildAppTheme(Brightness brightness) {
       circularTrackColor: const Color(0x00000000),
       strokeWidth: 2.5,
     ),
-    dividerTheme: DividerThemeData(
-      color: c.separator,
-      thickness: 0.5,
-      space: 0.5,
-    ),
+    dividerTheme: DividerThemeData(color: c.separator, thickness: 1, space: 1),
     navigationBarTheme: NavigationBarThemeData(
       height: 62,
       backgroundColor: const Color(0x00000000),
       elevation: 0,
       surfaceTintColor: const Color(0x00000000),
       shadowColor: const Color(0x00000000),
-      indicatorColor: c.tabPill,
+      indicatorColor: c.well,
       indicatorShape: stadium,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith(

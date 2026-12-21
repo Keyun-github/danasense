@@ -11,7 +11,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/glass/glass_choice_chip.dart';
 import '../../../core/widgets/glass/glass_icon_button.dart';
-import '../../../core/widgets/glass/glass_surface.dart';
+import '../../../core/widgets/solid/solid_surface.dart';
 import '../../../core/widgets/glass/grouped_section.dart';
 import '../../../core/widgets/glass/large_title_scaffold.dart';
 import '../../../core/widgets/trailing_amount.dart';
@@ -221,7 +221,7 @@ class _MonthPicker extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: GlassSurface(
+        child: SolidSurface(
           shape: const StadiumBorder(),
           child: Row(
             children: [
@@ -282,12 +282,12 @@ class _TransactionTile extends StatelessWidget {
     final Color fill;
     if (transaction.type == TransactionType.transfer) {
       icon = Icons.swap_horiz_rounded;
-      glyph = colors.accent;
-      fill = colors.accentSoft;
+      glyph = colors.ink2;
+      fill = colors.well;
     } else if (category == null) {
       icon = Icons.category_outlined;
-      glyph = colors.accent;
-      fill = colors.accentSoft;
+      glyph = colors.ink2;
+      fill = colors.well;
     } else {
       icon = categoryIcon(category.icon);
       glyph = categoryColor(category.color, colors.ink2);

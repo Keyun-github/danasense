@@ -398,7 +398,7 @@ void main() {
     Color? color(String text) =>
         tester.widget<Text>(find.text(text)).style!.color;
     expect(color('+Rp5.000.000'), AppColors.dark.income);
-    expect(color('+Rp5.000.000'), const Color(0xFF30D158));
+    expect(color('+Rp5.000.000'), AppColors.dark.income);
     expect(color('Rp50.000'), AppColors.dark.ink2);
     expect(color('Rp50.000'), const Color(0xFFA1A1A6));
   });

@@ -1,13 +1,13 @@
 import 'package:danasense/core/theme/app_colors.dart';
-import 'package:danasense/core/widgets/glass/glass_surface.dart';
 import 'package:danasense/core/widgets/glass/grouped_section.dart';
+import 'package:danasense/core/widgets/solid/solid_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/theme_harness.dart';
 
 void main() {
-  testWidgets('a frost box with inset separators between rows', (tester) async {
+  testWidgets('a solid box with inset separators between rows', (tester) async {
     await pumpThemed(
       tester,
       GroupedSection(
@@ -18,10 +18,7 @@ void main() {
     final dividers = tester.widgetList<Divider>(find.byType(Divider)).toList();
     expect(dividers, hasLength(2));
     expect(dividers.every((d) => d.indent == 66), isTrue);
-    expect(
-      tester.widget<GlassSurface>(find.byType(GlassSurface)).level,
-      GlassLevel.frost,
-    );
+    expect(find.byType(SolidSurface), findsOneWidget);
   });
 
   testWidgets('one row has no separator', (tester) async {
@@ -48,6 +45,6 @@ void main() {
     final d = tester.widget<Divider>(find.byType(Divider));
     expect(d.thickness, 1);
     expect(d.height, 1);
-    expect(d.color, AppColors.light.solidBorder);
+    expect(d.color, AppColors.light.firmBorder);
   });
 }

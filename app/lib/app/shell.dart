@@ -61,6 +61,7 @@ class _GlassTabBar extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: _kTabBarMaxWidth),
           child: GlassSurface(
             key: const ValueKey('glass-tab-bar'),
+            level: GlassLevel.canvas,
             blur: true,
             floating: true,
             shape: const StadiumBorder(),
