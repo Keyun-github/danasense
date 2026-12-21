@@ -122,4 +122,38 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a kicker sits above the title', (tester) async {
+    await pumpThemed(
+      tester,
+      const LargeTitleScaffold(
+        kicker: 'Sabtu, 19 Desember',
+        title: 'Beranda',
+        slivers: [SliverToBoxAdapter(child: SizedBox(height: 50))],
+      ),
+    );
+    expect(
+      tester.getBottomLeft(find.text('Sabtu, 19 Desember')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('Beranda')).dy + 8),
+    );
+    expect(
+      tester.getTopLeft(find.text('Sabtu, 19 Desember')).dy,
+      lessThan(tester.getTopLeft(find.text('Beranda')).dy),
+    );
+  });
+
+  testWidgets('onRefresh: pulling down calls it', (tester) async {
+    var calls = 0;
+    await pumpThemed(
+      tester,
+      LargeTitleScaffold(
+        title: 'Beranda',
+        onRefresh: () async => calls++,
+        slivers: const [SliverToBoxAdapter(child: SizedBox(height: 50))],
+      ),
+    );
+    await tester.fling(find.text('Beranda'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+  });
 }

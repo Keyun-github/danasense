@@ -47,6 +47,10 @@ void main() {
     expect(formatMonth(DateTime(2026, 12)), 'Desember 2026');
   });
 
+  test('long day', () {
+    expect(formatLongDay(DateTime(2026, 12, 20)), 'Minggu, 20 Desember');
+  });
+
   test('formatDay names today and yesterday', () {
     final today = DateTime(2026, 12, 20, 9);
     expect(formatDay(DateTime(2026, 12, 20), today: today), 'Hari ini');

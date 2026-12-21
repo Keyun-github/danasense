@@ -31,6 +31,10 @@ String formatDateTime(DateTime t) =>
 String formatMonth(DateTime month) =>
     DateFormat('MMMM y', 'id_ID').format(month);
 
+/// E.g. `Sabtu, 19 Desember`.
+String formatLongDay(DateTime t) =>
+    DateFormat('EEEE, d MMMM', 'id_ID').format(t.toLocal());
+
 const _shortMonthNames = [
   'Jan',
   'Feb',

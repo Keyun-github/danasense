@@ -183,7 +183,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Masuk sebagai pemilik@contoh.id'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('sign-out')));
+    await tester.tap(find.byTooltip('Akun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk dengan Google'), findsOneWidget);
   });

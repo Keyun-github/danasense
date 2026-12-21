@@ -1,5 +1,6 @@
 import 'package:danasense/app/router.dart';
 import 'package:danasense/app/setup_status.dart';
+import 'package:danasense/core/theme/app_theme.dart';
 import 'package:danasense/features/home/scan_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ void main() {
     required bool category,
   }) => tester.pumpWidget(
     MaterialApp.router(
+      theme: buildAppTheme(Brightness.light),
       routerConfig: GoRouter(
         routes: [
           GoRoute(
@@ -64,5 +66,16 @@ void main() {
     await tester.tap(find.text('Scan'));
     await tester.pump();
     expect(find.text('Segera hadir'), findsOneWidget);
+  });
+
+  test('labelOf names each state', () {
+    SetupStatus status(bool wallet, bool category) => SetupStatus(
+      userId: 'u1',
+      hasActiveWallet: wallet,
+      hasActiveExpenseCategory: category,
+    );
+    expect(ScanGate.labelOf(status(false, false)), 'Buat dompet dulu');
+    expect(ScanGate.labelOf(status(true, false)), 'Buat kategori dulu');
+    expect(ScanGate.labelOf(status(true, true)), 'Scan');
   });
 }

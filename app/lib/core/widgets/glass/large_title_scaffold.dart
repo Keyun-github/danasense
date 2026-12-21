@@ -15,7 +15,15 @@ class LargeTitleScaffold extends StatefulWidget {
     required this.title,
     this.actions = const [],
     required this.slivers,
+    this.kicker,
+    this.onRefresh,
   });
+
+  /// A small line above the title, e.g. today's date.
+  final String? kicker;
+
+  /// Pulling the page down calls this.
+  final Future<void> Function()? onRefresh;
 
   final String title;
   final List<Widget> actions;
@@ -42,6 +50,59 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final colors = AppColors.of(context);
+    final onRefresh = widget.onRefresh;
+    Widget scroll = CustomScrollView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(top: padding.top + 8),
+          sliver: SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.kicker != null) ...[
+                          Text(
+                            widget.kicker!,
+                            style: AppTypography.smallLabel.copyWith(
+                              color: colors.ink2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                        ],
+                        Text(
+                          widget.title,
+                          style: Theme.of(context).textTheme.headlineLarge,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  ...widget.actions,
+                ],
+              ),
+            ),
+          ),
+        ),
+        ...widget.slivers,
+        SliverToBoxAdapter(child: SizedBox(height: padding.bottom + 24)),
+      ],
+    );
+    if (onRefresh != null) {
+      scroll = RefreshIndicator(
+        edgeOffset: padding.top,
+        onRefresh: onRefresh,
+        child: scroll,
+      );
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyleFor(Theme.of(context).brightness),
       child: Scaffold(
@@ -50,39 +111,7 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
             ContentWidth(
               child: NotificationListener<ScrollUpdateNotification>(
                 onNotification: _onScroll,
-                child: CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.only(top: padding.top + 8),
-                      sliver: SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            spacing: 8,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  widget.title,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineLarge,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ...widget.actions,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    ...widget.slivers,
-                    SliverToBoxAdapter(
-                      child: SizedBox(height: padding.bottom + 24),
-                    ),
-                  ],
-                ),
+                child: scroll,
               ),
             ),
             Positioned(

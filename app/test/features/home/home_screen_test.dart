@@ -1,6 +1,8 @@
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
+import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +24,12 @@ void main() {
     now = DateTime(2026, 12, 19, 14, 5);
     wallets = FakeWalletRepository(
       initial: [
-        testWallet(id: 'w2', name: 'GoPay', balance: -50000),
+        testWallet(
+          id: 'w2',
+          name: 'GoPay',
+          kind: WalletKind.ewallet,
+          balance: -50000,
+        ),
         testWallet(id: 'w3', name: 'Lama', archived: true, balance: 999000),
         testWallet(isPrimary: true, balance: 1000000),
       ],
@@ -73,8 +80,10 @@ void main() {
     size: size,
   );
 
-  String shown(WidgetTester tester, String key) =>
-      tester.widget<Text>(find.byKey(Key(key))).data!;
+  String shown(WidgetTester tester, String key) {
+    final w = tester.widget<Text>(find.byKey(Key(key)));
+    return w.data ?? w.textSpan!.toPlainText();
+  }
 
   Future<void> pullToRefresh(WidgetTester tester) async {
     await tester.fling(
@@ -85,19 +94,94 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('total and balances of the active wallets, primary first', (
+  testWidgets('the date, title, and the account menu signs out', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.text('Sabtu, 19 Desember'), findsOneWidget);
+    expect(find.text('Beranda'), findsWidgets);
+    await tester.tap(find.byTooltip('Akun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
+  });
+
+  testWidgets('the hero card: black, total, count, green Tambah', (
     tester,
   ) async {
     await start(tester);
     expect(shown(tester, 'total-balance'), 'Rp950.000');
+    expect(find.text('Dari 2 dompet aktif'), findsOneWidget);
+    final hero = find.ancestor(
+      of: find.byKey(const Key('total-balance')),
+      matching: find.byKey(const ValueKey('solid-fill')),
+    );
+    final decoration =
+        tester.widget<DecoratedBox>(hero.first).decoration as ShapeDecoration;
+    expect(decoration.color, AppColors.light.hero);
+    final tambah = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Tambah'),
+    );
+    expect(
+      tambah.style!.backgroundColor!.resolve({}),
+      AppColors.light.heroAction,
+    );
+  });
+
+  testWidgets('the wallet list: primary first with its star and its kind', (
+    tester,
+  ) async {
+    await start(tester);
     expect(find.text('Rp1.000.000'), findsOneWidget);
     expect(find.text('-Rp50.000'), findsOneWidget);
     expect(find.text('Lama'), findsNothing);
+    expect(find.text('Dompet utama'), findsOneWidget);
+    expect(find.text('E-wallet'), findsOneWidget);
     expect(find.byKey(const Key('primary-star-w1')), findsOneWidget);
     expect(find.byKey(const Key('primary-star-w2')), findsNothing);
     expect(
       tester.getTopLeft(find.text('BCA')).dy,
       lessThan(tester.getTopLeft(find.text('GoPay')).dy),
+    );
+  });
+
+  testWidgets('tapping the month card opens Riwayat on this month', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-Riwayat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('month-2026-10')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tab-Beranda')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengeluaran bulan ini'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('month-2026-12'))),
+      isSemantics(isSelected: true, isButton: true),
+    );
+  });
+
+  testWidgets('Kelola opens the Dompet tab', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Kelola'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dompet'), findsWidgets);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('the last wallet stays above the tab bar with a 48-dp inset', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(400, 500));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final tabBar = tester.getTopLeft(find.byKey(const ValueKey('tab-Beranda')));
+    expect(
+      tester.getBottomLeft(find.text('Masuk sebagai pemilik@contoh.id')).dy,
+      lessThanOrEqualTo(tabBar.dy),
     );
   });
 
@@ -109,7 +193,7 @@ void main() {
 
   testWidgets('a new expense shows up here and in Dompet', (tester) async {
     await start(tester);
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Tambah'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Tambah'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('line-category-0')));
     await tester.pumpAndSettle();
@@ -174,7 +258,7 @@ void main() {
 
   testWidgets('the content stays narrow on a wide screen', (tester) async {
     await start(tester, size: const Size(1200, 800));
-    expect(tester.getSize(find.byType(ListView)).width, 720);
+    expect(tester.getSize(find.byType(CustomScrollView)).width, 720);
   });
 
   testWidgets('15-digit balances fit a small phone with large text', (
