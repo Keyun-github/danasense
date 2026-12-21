@@ -144,4 +144,17 @@ void main() {
       contains('SIL Open Font License'),
     );
   });
+
+  test('segmented button text uses the segment style', () {
+    final style = buildAppTheme(Brightness.light)
+        .segmentedButtonTheme
+        .style!
+        .textStyle!
+        .resolve({})!;
+    expect(style.fontFamily, 'PlusJakartaSans');
+    expect(style.fontSize, 14);
+    expect(style.height, closeTo(18 / 14, 0.001));
+    expect(style.fontWeight, FontWeight.w700);
+    expect(style.letterSpacing, -0.1);
+  });
 }

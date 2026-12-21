@@ -160,6 +160,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         shape: const WidgetStatePropertyAll(stadium),
         side: const WidgetStatePropertyAll(BorderSide.none),
         minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        textStyle: WidgetStatePropertyAll(AppTypography.segment),
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? c.selected
