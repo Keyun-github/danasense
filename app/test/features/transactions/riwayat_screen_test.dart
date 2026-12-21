@@ -6,6 +6,7 @@ import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/application/transactions.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
+import 'package:danasense/features/transactions/presentation/month_strip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -493,6 +494,45 @@ void main() {
     expectMonth(tester, 'month-2026-11', 'November 2026');
     expect(inside('filter-wallet', 'GoPay'), findsOneWidget);
     expect(scrollPixels(tester), 0);
+  });
+
+  group('the month strip position', () {
+    Finder strip() => find.descendant(
+      of: find.byType(MonthStrip),
+      matching: find.byType(Scrollable),
+    );
+
+    double stripPixels(WidgetTester tester) =>
+        tester.state<ScrollableState>(strip()).position.pixels;
+
+    testWidgets('tapping a visible month chip keeps the strip where it is', (
+      tester,
+    ) async {
+      await start(tester);
+      final before = stripPixels(tester);
+      final chip = find.byKey(const ValueKey('month-2026-10'));
+      final viewport = tester.getRect(strip());
+      expect(tester.getRect(chip).left, greaterThanOrEqualTo(viewport.left));
+      expect(tester.getRect(chip).right, lessThanOrEqualTo(viewport.right));
+      await pickMonth(tester, 'month-2026-10');
+      expectMonth(tester, 'month-2026-10', 'Oktober 2026');
+      expect(stripPixels(tester), before);
+    });
+
+    testWidgets('a month chosen elsewhere is scrolled into view', (
+      tester,
+    ) async {
+      await start(tester);
+      ProviderScope.containerOf(tester.element(find.byType(LargeTitleScaffold)))
+          .read(historyMonthProvider.notifier)
+          .select(DateTime(2000, 1));
+      await tester.pumpAndSettle();
+      expectMonth(tester, 'month-2000-01', 'Januari 2000');
+      final viewport = tester.getRect(strip());
+      final rect = tester.getRect(find.byKey(const ValueKey('month-2000-01')));
+      expect(rect.left, greaterThanOrEqualTo(viewport.left));
+      expect(rect.right, lessThanOrEqualTo(viewport.right));
+    });
   });
 
   testWidgets('a transfer shows no wallet under its amount', (tester) async {
