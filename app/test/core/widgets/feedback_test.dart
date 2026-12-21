@@ -55,6 +55,33 @@ void main() {
     expect(result, isFalse);
   });
 
+  testWidgets('the dialog title is a heading that names the route', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    expect(
+      tester.getSemantics(find.text('Hapus dompet?')),
+      isSemantics(label: 'Hapus dompet?', isHeader: true, namesRoute: true),
+    );
+    // As for AlertDialog, the dialog route scopes what the title names.
+    final ancestors = [
+      for (
+        var node = tester.getSemantics(find.text('Hapus dompet?')).parent;
+        node != null;
+        node = node.parent
+      )
+        node,
+    ];
+    expect(ancestors, anyElement(isSemantics(scopesRoute: true)));
+    // The message is read on its own, not folded into the route name.
+    expect(
+      tester.getSemantics(find.text('Tidak bisa dibatalkan.')),
+      isSemantics(label: 'Tidak bisa dibatalkan.'),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('high contrast: the dialog is solid', (tester) async {
     useHighContrast(tester);
     await open(tester);

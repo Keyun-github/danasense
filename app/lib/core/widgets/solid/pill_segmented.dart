@@ -2,8 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
 
-/// A [SegmentedButton] inside a stadium track: the selected segment reads as a
-/// pill sliding in the track. The theme colours the segments (Task 1).
+/// A [SegmentedButton] inside a stadium track, with the selected segment shown
+/// as a pill sliding in the track (spec §6.5: track 48, pill 40, full radius).
+///
+/// [SegmentedButton] forces square segment shapes, so its segments are made
+/// transparent here and the pill is painted behind them. The theme still sets
+/// the segment text colours.
 class PillSegmented<T extends Object> extends StatelessWidget {
   const PillSegmented({
     super.key,
@@ -16,10 +20,20 @@ class PillSegmented<T extends Object> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
+  static const _inset = 4.0;
+  static const _transparent = Color(0x00000000);
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final count = segments.length;
+    final index = segments.indexWhere((segment) => segment.value == selected);
+    // Align's x runs from -1 (first slot) to 1 (last slot); directional, so
+    // the pill follows SegmentedButton's order in right-to-left text too.
+    final x = count < 2 ? 0.0 : 2 * index.clamp(0, count - 1) / (count - 1) - 1;
+
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: DecoratedBox(
@@ -32,16 +46,50 @@ class PillSegmented<T extends Object> extends StatelessWidget {
                 : BorderSide.none,
           ),
         ),
+        // Horizontal inset only: the 48-dp padded segments set the track
+        // height and keep their 48-dp touch target.
         child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<T>(
-              showSelectedIcon: false,
-              segments: segments,
-              selected: {selected},
-              onSelectionChanged: (set) => onChanged(set.first),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: _inset),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: _inset),
+                  child: AnimatedAlign(
+                    alignment: AlignmentDirectional(x, 0),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: FractionallySizedBox(
+                      widthFactor: count == 0 ? 1 : 1 / count,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        key: const ValueKey('pill-indicator'),
+                        decoration: ShapeDecoration(
+                          color: colors.selected,
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<T>(
+                  showSelectedIcon: false,
+                  segments: segments,
+                  selected: {selected},
+                  onSelectionChanged: (set) => onChanged(set.first),
+                  style: const ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(_transparent),
+                    side: WidgetStatePropertyAll(BorderSide.none),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

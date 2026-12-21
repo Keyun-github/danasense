@@ -70,6 +70,9 @@ class LineEditor extends StatelessWidget {
   /// Null while this is the only line.
   final VoidCallback? onRemove;
 
+  static const _descriptionHint = 'Deskripsi (opsional)';
+  static const _amountHint = 'Jumlah';
+
   @override
   Widget build(BuildContext context) {
     // Like the picker: a category that is not among the choices is none.
@@ -85,28 +88,36 @@ class LineEditor extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  key: Key('line-description-$index'),
+                child: _NamedOnceFilled(
                   controller: line.description,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: cellFieldDecoration(
-                    hintText: 'Deskripsi (opsional)',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ).copyWith(counterText: ''),
+                  name: _descriptionHint,
+                  child: TextField(
+                    key: Key('line-description-$index'),
+                    controller: line.description,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: cellFieldDecoration(
+                      hintText: _descriptionHint,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    ).copyWith(counterText: ''),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
                 width: 140,
-                child: RupiahField(
-                  key: Key('line-amount-$index'),
+                child: _NamedOnceFilled(
                   controller: line.amount,
-                  label: 'Jumlah',
-                  borderless: true,
-                  textAlign: TextAlign.end,
-                  onChanged: (_) => onChanged(),
+                  name: _amountHint,
+                  child: RupiahField(
+                    key: Key('line-amount-$index'),
+                    controller: line.amount,
+                    label: _amountHint,
+                    borderless: true,
+                    textAlign: TextAlign.end,
+                    onChanged: (_) => onChanged(),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -142,6 +153,32 @@ class LineEditor extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Keeps the name of a hint-only field for screen readers. The hint names the
+/// field while it is empty, but once text is typed the hint fades out and
+/// leaves the semantics tree; from then on [name] labels the field instead, so
+/// the name is read once in either state.
+class _NamedOnceFilled extends StatelessWidget {
+  const _NamedOnceFilled({
+    required this.controller,
+    required this.name,
+    required this.child,
+  });
+
+  final TextEditingController controller;
+  final String name;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, child) =>
+          Semantics(label: controller.text.isEmpty ? null : name, child: child),
+      child: child,
     );
   }
 }

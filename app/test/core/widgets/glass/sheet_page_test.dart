@@ -86,6 +86,18 @@ void main() {
     expect(tester.getSize(simpan).height, greaterThanOrEqualTo(44));
   });
 
+  testWidgets('the title is a heading that names the route for TalkBack', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    expect(
+      tester.getSemantics(find.text('Tambah transaksi')),
+      isSemantics(label: 'Tambah transaksi', isHeader: true, namesRoute: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('Simpan calls onSave', (tester) async {
     var saved = 0;
     await open(tester, onSave: () => saved++);

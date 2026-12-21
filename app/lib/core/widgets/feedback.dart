@@ -4,6 +4,7 @@ import '../errors.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'glass/glass_surface.dart';
+import 'route_title.dart';
 
 /// Runs a write from a list screen and shows a SnackBar when it is rejected.
 Future<void> runOrExplain(
@@ -44,9 +45,11 @@ Future<bool> confirm(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: AppTypography.sheetTitle.copyWith(color: colors.ink),
+                RouteTitle(
+                  child: Text(
+                    title,
+                    style: AppTypography.sheetTitle.copyWith(color: colors.ink),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(

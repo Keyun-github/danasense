@@ -572,6 +572,44 @@ void main() {
     expect(find.byIcon(Icons.category_outlined), findsNothing);
   });
 
+  testWidgets('the line fields keep their names for TalkBack once filled', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpForm(tester);
+    Finder field(String key) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byType(EditableText),
+    );
+    // Empty: the hint names each field, once.
+    expect(
+      tester.getSemantics(field('line-description-0')),
+      isSemantics(label: 'Deskripsi (opsional)', value: '', isTextField: true),
+    );
+    expect(
+      tester.getSemantics(field('line-amount-0')),
+      isSemantics(label: 'Jumlah', value: '', isTextField: true),
+    );
+
+    await enter(tester, 'line-amount-0', '25000');
+    await enter(tester, 'line-description-0', 'Nasi');
+    // Past the hint's fade-out, which drops the hint from semantics.
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(field('line-amount-0')),
+      isSemantics(label: 'Jumlah', value: '25.000', isTextField: true),
+    );
+    expect(
+      tester.getSemantics(field('line-description-0')),
+      isSemantics(
+        label: 'Deskripsi (opsional)',
+        value: 'Nasi',
+        isTextField: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('the footnote and Tambah baris sit under the lines', (
     tester,
   ) async {

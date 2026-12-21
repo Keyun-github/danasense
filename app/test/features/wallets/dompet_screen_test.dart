@@ -1,6 +1,8 @@
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
@@ -54,6 +56,24 @@ void main() {
     await tester.tap(find.text('Diarsipkan (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Lama'), findsOneWidget);
+  });
+
+  // Spec §6.1: balances stay ink. Inside a ListTile trailing slot an amount
+  // without its own colour would inherit the tile's secondary ink2.
+  Color? renderedColor(WidgetTester tester, String text) =>
+      tester.renderObject<RenderParagraph>(find.text(text)).text.style!.color;
+
+  testWidgets('wallet balances are ink in light mode', (tester) async {
+    await openDompet(tester);
+    expect(renderedColor(tester, 'Rp1.500.000'), AppColors.light.ink);
+    expect(renderedColor(tester, 'Rp50.000'), AppColors.light.ink);
+  });
+
+  testWidgets('wallet balances are ink in dark mode', (tester) async {
+    useDarkMode(tester);
+    await openDompet(tester);
+    expect(renderedColor(tester, 'Rp1.500.000'), AppColors.dark.ink);
+    expect(renderedColor(tester, 'Rp50.000'), AppColors.dark.ink);
   });
 
   testWidgets('the primary wallet has no "Jadikan dompet utama"', (

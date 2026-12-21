@@ -519,6 +519,38 @@ void main() {
       expect(stripPixels(tester), before);
     });
 
+    testWidgets(
+      'tapping a chip cut at the left edge brings it in at the padding',
+      (tester) async {
+        await start(tester);
+        final viewport = tester.getRect(strip());
+        // On open December 2026 sits at the right edge. Scrolling 130 dp
+        // towards earlier months leaves April 2026 cut 18 dp at the left
+        // (the first 20 dp of the drag are touch slop).
+        await tester.drag(strip(), const Offset(150, 0));
+        await tester.pumpAndSettle();
+        final april = find.byKey(const ValueKey('month-2026-04'));
+        expect(tester.getRect(april).left, viewport.left - 18);
+        // October 2026 is the last chip fully in view at the right.
+        final october = find.byKey(const ValueKey('month-2026-10'));
+        expect(
+          tester.getRect(october).right,
+          lessThanOrEqualTo(viewport.right),
+        );
+
+        await tester.tap(april);
+        await tester.pumpAndSettle();
+        expectMonth(tester, 'month-2026-04', 'April 2026');
+        // Only the cut part is revealed: the chip lands at the 16-dp
+        // padding instead of the strip jumping a whole width.
+        expect(
+          tester.getRect(april).left,
+          moreOrLessEquals(viewport.left + 16, epsilon: 0.5),
+        );
+        expect(tester.getRect(october).left, lessThan(viewport.right));
+      },
+    );
+
     testWidgets('a month chosen elsewhere is scrolled into view', (
       tester,
     ) async {

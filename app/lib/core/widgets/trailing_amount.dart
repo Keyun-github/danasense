@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
 /// An amount at the end of a list row. Shrinks huge amounts and large fonts
@@ -8,6 +9,9 @@ class TrailingAmount extends StatelessWidget {
   const TrailingAmount(this.text, {super.key, this.color});
 
   final String text;
+
+  /// Defaults to `ink` (spec §6.1: balances stay ink), so a ListTile's
+  /// trailing slot cannot grey it out.
   final Color? color;
 
   @override
@@ -21,7 +25,7 @@ class TrailingAmount extends StatelessWidget {
         child: Text(
           text,
           style: AppTypography.money(AppTypography.rowAmount)
-              .copyWith(color: color),
+              .copyWith(color: color ?? AppColors.of(context).ink),
         ),
       ),
     );

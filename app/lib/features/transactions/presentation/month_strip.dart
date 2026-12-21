@@ -59,7 +59,9 @@ class _MonthStripState extends State<MonthStrip> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
   }
 
-  /// Moves the strip only when the selected chip is not fully in view.
+  /// Moves the strip only when the selected chip is not fully in view, and
+  /// only as far as needed: a chip cut or hidden on the left comes in at the
+  /// left padding, one on the right goes to the right edge (as on open).
   void _reveal() {
     final controller = _controller;
     if (!mounted || controller == null || !controller.hasClients) return;
@@ -71,10 +73,11 @@ class _MonthStripState extends State<MonthStrip> {
     final left = _padding + index * _extent;
     final right = left + _chipWidth;
     final offset = position.pixels;
-    if (left >= offset && right <= offset + position.viewportDimension) return;
+    final viewport = position.viewportDimension;
+    if (left >= offset && right <= offset + viewport) return;
+    final target = left < offset ? left - _padding : _revealOffset(viewport);
     position.jumpTo(
-      _revealOffset(position.viewportDimension)
-          .clamp(position.minScrollExtent, position.maxScrollExtent),
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
   }
 

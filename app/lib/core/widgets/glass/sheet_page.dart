@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../content_width.dart';
+import '../route_title.dart';
 import '../solid/round_icon_button.dart';
 
 /// The route page for a [SheetPage]. The page itself animates: it reads the
@@ -154,8 +155,7 @@ class _SheetHeader extends StatelessWidget {
             tooltip: 'Batal',
             onPressed: () => Navigator.maybePop(context),
           ),
-          middle: Semantics(
-            header: true,
+          middle: RouteTitle(
             child: Text(
               title,
               maxLines: 1,
