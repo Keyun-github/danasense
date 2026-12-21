@@ -32,12 +32,7 @@ void main() {
       wallets: FakeWalletRepository(initial: [testWallet(isPrimary: true)]),
       categories: categories,
     );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Kategori'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('tab-Kategori')));
     await tester.pumpAndSettle();
   }
 
@@ -206,12 +201,7 @@ void main() {
   ) async {
     await openKategori(tester);
     for (final tab in ['Dompet', 'Kategori']) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(tab),
-        ),
-      );
+      await tester.tap(find.byKey(ValueKey('tab-$tab')));
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Transportasi'));

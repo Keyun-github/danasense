@@ -124,7 +124,7 @@ void main() {
     expect(shown(tester, 'total-balance'), 'Rp935.000');
     expect(shown(tester, 'month-expense'), 'Rp50.000');
     expect(find.text('Rp985.000'), findsOneWidget);
-    await tester.tap(find.text('Dompet'));
+    await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
     expect(find.text('Rp985.000'), findsOneWidget);
   });

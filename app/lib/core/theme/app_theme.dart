@@ -212,29 +212,5 @@ ThemeData buildAppTheme(Brightness brightness) {
       strokeWidth: 2.5,
     ),
     dividerTheme: DividerThemeData(color: c.separator, thickness: 1, space: 1),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 62,
-      backgroundColor: const Color(0x00000000),
-      elevation: 0,
-      surfaceTintColor: const Color(0x00000000),
-      shadowColor: const Color(0x00000000),
-      indicatorColor: c.well,
-      indicatorShape: stadium,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? AppTypography.smallButton.copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.ink,
-              )
-            : AppTypography.smallButton.copyWith(color: c.ink2),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          size: 24,
-          color: states.contains(WidgetState.selected) ? c.ink : c.ink2,
-        ),
-      ),
-    ),
   );
 }

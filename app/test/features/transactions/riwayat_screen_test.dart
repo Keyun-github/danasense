@@ -68,9 +68,7 @@ void main() {
   });
 
   Future<void> goTo(WidgetTester tester, String tab) async {
-    await tester.tap(
-      find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)),
-    );
+    await tester.tap(find.byKey(ValueKey('tab-$tab')));
     await tester.pumpAndSettle();
   }
 

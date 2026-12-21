@@ -25,12 +25,7 @@ void main() {
       wallets: FakeWalletRepository(initial: [testWallet(isPrimary: true)]),
       categories: categories,
     );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Kategori'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('tab-Kategori')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tambah dari template'));
     await tester.pumpAndSettle();

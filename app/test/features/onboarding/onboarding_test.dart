@@ -81,7 +81,7 @@ void main() {
       'Gaji',
       'Jajan & kopi',
     ]);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const ValueKey('glass-tab-bar')), findsOneWidget);
     expect(find.text('Scan'), findsOneWidget);
   });
 

@@ -30,12 +30,7 @@ void main() {
       wallets: wallets,
       categories: FakeCategoryRepository(initial: [testCategory()]),
     );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Dompet'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
   }
 
@@ -189,12 +184,7 @@ void main() {
       ),
       categories: FakeCategoryRepository(initial: [testCategory()]),
     );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Dompet'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
     expect(find.text('Rp999.999.999.999.999'), findsOneWidget);
     await tester.tap(find.text('Dompet baru'));

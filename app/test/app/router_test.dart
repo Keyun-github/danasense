@@ -121,15 +121,11 @@ void main() {
     await pumpApp(tester, wallets: someWallet(), categories: someCategory());
     expect(find.text('Masuk sebagai pemilik@contoh.id'), findsOneWidget);
 
-    final bar = find.byType(NavigationBar);
     for (final label in ['Beranda', 'Riwayat', 'Kategori', 'Dompet']) {
-      expect(
-        find.descendant(of: bar, matching: find.text(label)),
-        findsOneWidget,
-      );
+      expect(find.byKey(ValueKey('tab-$label')), findsOneWidget);
     }
 
-    await tester.tap(find.descendant(of: bar, matching: find.text('Dompet')));
+    await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Dompet'), findsOneWidget);
   });
@@ -142,12 +138,7 @@ void main() {
       size: const Size(1200, 800),
     );
     for (final label in ['Beranda', 'Riwayat', 'Kategori', 'Dompet']) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(label),
-        ),
-      );
+      await tester.tap(find.byKey(ValueKey('tab-$label')));
       await tester.pumpAndSettle();
       expect(find.byType(ContentWidth), findsWidgets, reason: label);
     }
@@ -220,7 +211,7 @@ void main() {
   testWidgets('the theme follows a dark phone', (tester) async {
     useDarkMode(tester);
     await pumpApp(tester, wallets: someWallet(), categories: someCategory());
-    final context = tester.element(find.byType(NavigationBar));
+    final context = tester.element(find.byKey(const ValueKey('glass-tab-bar')));
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(AppColors.of(context), AppColors.dark);
   });
@@ -228,7 +219,7 @@ void main() {
   testWidgets('and a light phone', (tester) async {
     await pumpApp(tester, wallets: someWallet(), categories: someCategory());
     expect(
-      AppColors.of(tester.element(find.byType(NavigationBar))),
+      AppColors.of(tester.element(find.byKey(const ValueKey('glass-tab-bar')))),
       AppColors.light,
     );
   });
