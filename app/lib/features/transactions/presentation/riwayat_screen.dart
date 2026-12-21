@@ -9,10 +9,10 @@ import '../../../core/errors.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
-import '../../../core/widgets/glass/glass_choice_chip.dart';
-import '../../../core/widgets/glass/glass_icon_button.dart';
+import '../../../core/widgets/solid/filter_menu_chip.dart';
+import '../../../core/widgets/solid/round_icon_button.dart';
 import '../../../core/widgets/solid/solid_surface.dart';
-import '../../../core/widgets/glass/grouped_section.dart';
+import '../../../core/widgets/solid/grouped_section.dart';
 import '../../../core/widgets/glass/large_title_scaffold.dart';
 import '../../../core/widgets/trailing_amount.dart';
 import '../../categories/application/categories_controller.dart';
@@ -56,7 +56,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
       key: ValueKey((month, filter.walletId, filter.categoryId)),
       title: 'Riwayat',
       actions: [
-        GlassIconButton(
+        RoundIconButton(
           icon: Icons.add_rounded,
           tooltip: 'Tambah transaksi',
           onPressed: () => context.push(Routes.transaksiBaru),
@@ -85,9 +85,10 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
   static const _all = '';
 
   Widget _walletFilter(List<Wallet> wallets, HistoryFilter filter) =>
-      GlassChoiceChip<String>(
+      FilterMenuChip<String>(
         key: const Key('filter-wallet'),
         label: 'Dompet',
+        active: filter.walletId != null,
         value: filter.walletId ?? _all,
         choices: [
           const Choice(_all, 'Semua dompet'),
@@ -106,9 +107,10 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
       );
 
   Widget _categoryFilter(List<Category> categories, HistoryFilter filter) =>
-      GlassChoiceChip<String>(
+      FilterMenuChip<String>(
         key: const Key('filter-category'),
         label: 'Kategori',
+        active: filter.categoryId != null,
         value: filter.categoryId ?? _all,
         choices: [
           const Choice(_all, 'Semua kategori'),

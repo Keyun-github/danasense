@@ -1,5 +1,7 @@
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/choice_field.dart';
-import 'package:danasense/core/widgets/glass/glass_choice_chip.dart';
+import 'package:danasense/core/widgets/solid/filter_menu_chip.dart';
+import 'package:danasense/core/widgets/solid/solid_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +14,7 @@ void main() {
     WidgetTester tester, {
     required String? value,
     List<Choice<String>>? choices,
+    bool active = false,
   }) async {
     changes.clear();
     var current = value;
@@ -19,9 +22,10 @@ void main() {
       tester,
       Center(
         child: StatefulBuilder(
-          builder: (context, setState) => GlassChoiceChip<String>(
+          builder: (context, setState) => FilterMenuChip<String>(
             key: const Key('chip'),
             label: 'Dompet',
+            active: active,
             value: current,
             choices:
                 choices ??
@@ -127,5 +131,30 @@ void main() {
       isSemantics(label: 'Dompet', value: 'GoPay', isButton: true),
     );
     handle.dispose();
+  });
+
+  testWidgets('inactive: white with a border; active: the selected pill', (
+    tester,
+  ) async {
+    await pumpChip(tester, value: '', active: false);
+    var surface = tester.widget<SolidSurface>(find.byType(SolidSurface));
+    expect(surface.color ?? AppColors.light.card, AppColors.light.card);
+    expect(surface.bordered, isTrue);
+    expect(surface.borderColor, AppColors.light.chipBorder);
+    await pumpChip(tester, value: 'w2', active: true);
+    surface = tester.widget<SolidSurface>(find.byType(SolidSurface));
+    expect(surface.color, AppColors.light.selected);
+    expect(surface.bordered, isFalse);
+    expect(
+      tester.widget<Text>(find.text('GoPay')).style!.color,
+      AppColors.light.onSelected,
+    );
+  });
+
+  testWidgets('grows with 200% text instead of clipping', (tester) async {
+    useTextScale(tester, 2.0);
+    await pumpChip(tester, value: '');
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(SolidSurface)).height, greaterThan(44));
   });
 }

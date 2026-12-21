@@ -1,5 +1,5 @@
 import 'package:danasense/core/theme/app_colors.dart';
-import 'package:danasense/core/widgets/glass/grouped_section.dart';
+import 'package:danasense/core/widgets/solid/grouped_section.dart';
 import 'package:danasense/core/widgets/solid/solid_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,17 +26,22 @@ void main() {
     expect(find.byType(Divider), findsNothing);
   });
 
-  testWidgets('separators are hairlines normally', (tester) async {
+  testWidgets('a bordered card with 1-dp separators', (tester) async {
     await pumpThemed(
       tester,
       const GroupedSection(children: [Text('A'), Text('B')]),
     );
+    expect(
+      tester.widget<SolidSurface>(find.byType(SolidSurface)).bordered,
+      isTrue,
+    );
     final d = tester.widget<Divider>(find.byType(Divider));
-    expect(d.thickness, 0.5);
-    expect(d.color, isNull);
+    expect(d.thickness, 1);
+    expect(d.height, 1);
+    expect(d.color, AppColors.light.separator);
   });
 
-  testWidgets('high contrast: separators are firmer', (tester) async {
+  testWidgets('high contrast: separators are firm', (tester) async {
     useHighContrast(tester);
     await pumpThemed(
       tester,
@@ -44,7 +49,6 @@ void main() {
     );
     final d = tester.widget<Divider>(find.byType(Divider));
     expect(d.thickness, 1);
-    expect(d.height, 1);
     expect(d.color, AppColors.light.firmBorder);
   });
 }

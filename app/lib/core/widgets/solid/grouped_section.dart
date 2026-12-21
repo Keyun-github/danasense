@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
-import '../solid/solid_surface.dart';
+import 'solid_surface.dart';
 
-/// A solid box of rows with inset hairline separators between them.
+/// A solid card of rows with inset 1-dp separators between them.
 class GroupedSection extends StatelessWidget {
   const GroupedSection({
     super.key,
@@ -18,10 +18,11 @@ class GroupedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // High contrast: firmer, solid separators (spec §9).
-    final firm = MediaQuery.highContrastOf(context);
-    final line = firm ? AppColors.of(context).firmBorder : null;
-    final weight = firm ? 1.0 : 0.5;
+    final colors = AppColors.of(context);
+    // High contrast: the firm colour for separators (spec §9).
+    final line = MediaQuery.highContrastOf(context)
+        ? colors.firmBorder
+        : colors.separator;
     return Padding(
       padding: margin,
       child: SolidSurface(
@@ -32,8 +33,8 @@ class GroupedSection extends StatelessWidget {
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0)
                   Divider(
-                    height: weight,
-                    thickness: weight,
+                    height: 1,
+                    thickness: 1,
                     color: line,
                     indent: separatorIndent,
                   ),

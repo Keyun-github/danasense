@@ -10,6 +10,7 @@ class SolidSurface extends StatelessWidget {
     required this.child,
     this.color,
     this.bordered = true,
+    this.borderColor,
     this.shape = const RoundedSuperellipseBorder(
       borderRadius: BorderRadius.all(Radius.circular(24)),
     ),
@@ -22,6 +23,9 @@ class SolidSurface extends StatelessWidget {
 
   /// Under high contrast the border is drawn anyway, in the firm colour.
   final bool bordered;
+
+  /// Defaults to the card border colour (chips use their own).
+  final Color? borderColor;
   final OutlinedBorder shape;
 
   @override
@@ -35,7 +39,7 @@ class SolidSurface extends StatelessWidget {
           )
         : bordered
         ? BorderSide(
-            color: colors.cardBorder,
+            color: borderColor ?? colors.cardBorder,
             strokeAlign: BorderSide.strokeAlignInside,
           )
         : BorderSide.none;

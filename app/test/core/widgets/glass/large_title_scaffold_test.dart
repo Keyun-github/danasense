@@ -1,4 +1,4 @@
-import 'package:danasense/core/widgets/glass/glass_icon_button.dart';
+import 'package:danasense/core/widgets/solid/round_icon_button.dart';
 import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +9,7 @@ import '../../../helpers/theme_harness.dart';
 Widget page({String title = 'Riwayat'}) => LargeTitleScaffold(
   title: title,
   actions: [
-    GlassIconButton(
+    RoundIconButton(
       icon: Icons.add_rounded,
       tooltip: 'Tambah',
       onPressed: () {},
