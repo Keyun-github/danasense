@@ -38,7 +38,7 @@ Future<bool> confirm(
           level: GlassLevel.strong,
           blur: true,
           floating: true,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,

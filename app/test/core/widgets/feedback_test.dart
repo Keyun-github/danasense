@@ -61,4 +61,35 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
   });
+
+  testWidgets('200% text on a short 360 dp phone: scrolls, actions reachable', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    result = null;
+    await pumpThemed(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => result = await confirm(
+            context,
+            title: 'Hapus transaksi?',
+            message:
+                'Saldo dompet akan menyesuaikan. Transaksi yang dihapus tidak '
+                'bisa dikembalikan.',
+            action: 'Hapus',
+          ),
+          child: const Text('Buka'),
+        ),
+      ),
+      size: const Size(360, 480),
+    );
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
 }
