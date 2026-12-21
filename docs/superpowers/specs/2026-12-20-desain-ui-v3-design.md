@@ -1,6 +1,6 @@
 # Desain tampilan v3: latar polos, kartu padat, kaca di lapisan navigasi
 
-Tanggal: 2026-12-20 · Status: draf, menunggu persetujuan user · Ukuran: proyek (semua layar)
+Tanggal: 2026-12-20 · Status: disetujui user (21 Desember 2026, "Setuju susun plan") · Ukuran: proyek (semua layar)
 
 Dasar:
 - percakapan 20 Desember 2026, termasuk foto acuan dari user (aplikasi pengingat obat: latar terang
