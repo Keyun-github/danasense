@@ -103,22 +103,38 @@ void main() {
 
   double scrollPixels(WidgetTester tester) => tester
       .state<ScrollableState>(
-        find.descendant(
-          of: find.byType(CustomScrollView),
-          matching: find.byType(Scrollable),
-        ),
+        find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       )
       .position
       .pixels;
 
-  Future<void> previousMonth(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Bulan sebelumnya'));
+  Future<void> pickMonth(WidgetTester tester, String key) async {
+    final chip = find.byKey(ValueKey(key));
+    // Only a chip beyond the strip's edge needs scrolling to.
+    if (tester.getCenter(chip).dx > tester.view.physicalSize.width) {
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(chip);
     await tester.pumpAndSettle();
   }
 
+  void expectMonth(WidgetTester tester, String key, String label) => expect(
+    tester.getSemantics(find.byKey(ValueKey(key))),
+    isSemantics(label: label, isSelected: true),
+  );
+
+  Future<void> previousMonth(WidgetTester tester) =>
+      pickMonth(tester, 'month-2026-11');
+
   testWidgets('shows this month by day, and the previous one', (tester) async {
     await start(tester);
-    expect(find.text('Desember 2026'), findsOneWidget);
+    expectMonth(tester, 'month-2026-12', 'Desember 2026');
     for (final text in [
       'Hari ini',
       'Tuku',
@@ -136,12 +152,11 @@ void main() {
     expect(find.text('Toko November'), findsNothing);
 
     await previousMonth(tester);
-    expect(find.text('November 2026'), findsOneWidget);
+    expectMonth(tester, 'month-2026-11', 'November 2026');
     expect(find.text('Toko November'), findsOneWidget);
     expect(find.text('Tuku'), findsNothing);
 
-    await tester.tap(find.byTooltip('Bulan berikutnya'));
-    await tester.pumpAndSettle();
+    await pickMonth(tester, 'month-2026-12');
     expect(find.text('Tuku'), findsOneWidget);
   });
 
@@ -150,9 +165,9 @@ void main() {
   ) async {
     await start(tester);
     transactions.holdReads = Completer();
-    await tester.tap(find.byTooltip('Bulan sebelumnya'));
+    await tester.tap(find.byKey(const ValueKey('month-2026-11')));
     await tester.pump();
-    expect(find.text('November 2026'), findsOneWidget);
+    expectMonth(tester, 'month-2026-11', 'November 2026');
     expect(find.text('Tuku'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     transactions.holdReads!.complete();
@@ -263,8 +278,7 @@ void main() {
 
   testWidgets('an empty month', (tester) async {
     await start(tester);
-    await tester.tap(find.byTooltip('Bulan berikutnya'));
-    await tester.pumpAndSettle();
+    await pickMonth(tester, 'month-2027-01');
     expect(find.text('Belum ada transaksi di Januari 2027.'), findsOneWidget);
     expect(find.text('Hapus filter'), findsNothing);
   });
@@ -274,7 +288,7 @@ void main() {
     transactions.listError = const AppFailure('Pesan uji');
     await previousMonth(tester);
     expect(find.text('Pesan uji'), findsOneWidget);
-    expect(find.text('November 2026'), findsOneWidget);
+    expectMonth(tester, 'month-2026-11', 'November 2026');
     expect(find.byKey(const Key('filter-wallet')), findsOneWidget);
 
     transactions.listError = null;
@@ -309,7 +323,7 @@ void main() {
   });
 
   testWidgets(
-    'amount colors: expense ink, income green, transfer ink2; all tabular',
+    'amount colors: expense red, income green, transfer ink2; all tabular',
     (tester) async {
       categories = FakeCategoryRepository(
         initial: [
@@ -342,7 +356,7 @@ void main() {
       await start(tester);
       TextStyle style(String text) =>
           tester.widget<Text>(find.text(text)).style!;
-      expect(style('\u2212Rp25.000').color, AppColors.light.ink);
+      expect(style('\u2212Rp25.000').color, AppColors.light.expense);
       expect(style('+Rp5.000.000').color, AppColors.light.income);
       expect(style('Rp50.000').color, AppColors.light.ink2);
       for (final t in ['\u2212Rp25.000', '+Rp5.000.000', 'Rp50.000']) {
@@ -354,14 +368,14 @@ void main() {
     },
   );
 
-  testWidgets('dark mode: the expense amount uses the dark ink', (
+  testWidgets('dark mode: the expense amount uses the dark red', (
     tester,
   ) async {
     useDarkMode(tester);
     await start(tester);
     expect(
       tester.widget<Text>(find.text('\u2212Rp25.000')).style!.color,
-      AppColors.dark.ink,
+      AppColors.dark.expense,
     );
   });
 
@@ -396,7 +410,7 @@ void main() {
     Color? color(String text) =>
         tester.widget<Text>(find.text(text)).style!.color;
     expect(color('+Rp5.000.000'), AppColors.dark.income);
-    expect(color('+Rp5.000.000'), AppColors.dark.income);
+    expect(color('+Rp5.000.000'), const Color(0xFF5AD67D));
     expect(color('Rp50.000'), AppColors.dark.ink2);
     expect(color('Rp50.000'), const Color(0xFFA1A1A6));
   });
@@ -427,13 +441,58 @@ void main() {
       });
     }
 
-    testWidgets('a two-line row is 64 dp tall at normal text', (tester) async {
+    testWidgets('a two-line row is 68 dp tall at normal text', (tester) async {
       await ordinary(tester, 1.0);
       expect(
         tester.getSize(find.byKey(const ValueKey('transaction-t1'))).height,
-        64,
+        68,
       );
     });
+  });
+
+  testWidgets('picking a month keeps the filter and starts at the top', (
+    tester,
+  ) async {
+    transactions = FakeTransactionRepository(
+      initial: [
+        for (var i = 1; i <= 30; i++)
+          testTransaction(
+            id: 'm$i',
+            walletId: 'w2',
+            merchantOrParty: 'Toko $i',
+            occurredAt: DateTime(2026, 12, 1 + i % 18, 10),
+          ),
+        for (var i = 1; i <= 30; i++)
+          testTransaction(
+            id: 'n$i',
+            walletId: 'w2',
+            merchantOrParty: 'Warung $i',
+            occurredAt: DateTime(2026, 11, 1 + i % 25, 10),
+          ),
+        testTransaction(id: 'x1', merchantOrParty: 'Bukan GoPay'),
+      ],
+    );
+    await start(tester);
+    await choose(tester, 'filter-wallet', 'GoPay');
+    expect(find.text('Bukan GoPay'), findsNothing);
+    // Not far: the chips must stay clear of the compact bar.
+    tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .jumpTo(12);
+    await tester.pumpAndSettle();
+    expect(scrollPixels(tester), 12);
+    await pickMonth(tester, 'month-2026-11');
+    expectMonth(tester, 'month-2026-11', 'November 2026');
+    expect(inside('filter-wallet', 'GoPay'), findsOneWidget);
+    expect(scrollPixels(tester), 0);
   });
 
   testWidgets('a transfer shows no wallet under its amount', (tester) async {
@@ -542,10 +601,12 @@ void main() {
       // still within reach.
       tester
           .state<ScrollableState>(
-            find.descendant(
-              of: find.byType(CustomScrollView),
-              matching: find.byType(Scrollable),
-            ),
+            find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
           )
           .position
           .jumpTo(60);
@@ -567,7 +628,7 @@ void main() {
           .read(historyMonthProvider.notifier)
           .move(-1);
       await tester.pumpAndSettle();
-      expect(find.text('November 2026'), findsOneWidget);
+      expectMonth(tester, 'month-2026-11', 'November 2026');
       expectAtTop(tester);
     });
 

@@ -57,4 +57,24 @@ void main() {
     );
     expect(formatDay(DateTime(2026, 12, 31), today: DateTime(2027)), 'Kemarin');
   });
+
+  test('short month names', () {
+    expect(
+      [for (var m = 1; m <= 12; m++) shortMonthName(m)],
+      [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+      ],
+    );
+  });
 }

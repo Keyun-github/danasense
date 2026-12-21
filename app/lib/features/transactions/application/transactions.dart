@@ -21,6 +21,8 @@ class HistoryMonth extends Notifier<DateTime> {
   }
 
   void move(int delta) => state = addMonths(state, delta);
+
+  void select(DateTime month) => state = DateTime(month.year, month.month);
 }
 
 /// The transactions of one month, newest first. Each month has its own state,

@@ -11,7 +11,6 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/solid/filter_menu_chip.dart';
 import '../../../core/widgets/solid/round_icon_button.dart';
-import '../../../core/widgets/solid/solid_surface.dart';
 import '../../../core/widgets/solid/grouped_section.dart';
 import '../../../core/widgets/glass/large_title_scaffold.dart';
 import '../../../core/widgets/trailing_amount.dart';
@@ -24,6 +23,7 @@ import '../../wallets/domain/wallet.dart';
 import '../application/transactions.dart';
 import '../domain/history.dart';
 import '../domain/transaction.dart';
+import 'month_strip.dart';
 
 /// The transactions of one month by day, filtered by wallet and category.
 class RiwayatScreen extends ConsumerStatefulWidget {
@@ -63,7 +63,16 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
         ),
       ],
       slivers: [
-        SliverToBoxAdapter(child: _MonthPicker(month)),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: MonthStrip(
+              selected: month,
+              current: monthOf(ref.watch(clockProvider)()),
+              onSelected: ref.read(historyMonthProvider.notifier).select,
+            ),
+          ),
+        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -189,11 +198,13 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                 child: Text(
                   formatDay(day, today: today),
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: AppTypography.group.copyWith(
+                    color: AppColors.of(context).ink,
+                  ),
                 ),
               ),
               GroupedSection(
-                separatorIndent: 66,
+                separatorIndent: 70,
                 children: [
                   for (final t in items)
                     _TransactionTile(
@@ -208,49 +219,6 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
         },
       ),
     ];
-  }
-}
-
-class _MonthPicker extends ConsumerWidget {
-  const _MonthPicker(this.month);
-
-  final DateTime month;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void move(int delta) => ref.read(historyMonthProvider.notifier).move(delta);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: SolidSurface(
-          shape: const StadiumBorder(),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Bulan sebelumnya',
-                icon: const Icon(Icons.chevron_left_rounded),
-                onPressed: () => move(-1),
-              ),
-              Expanded(
-                child: Text(
-                  formatMonth(month),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.rowTitle.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Bulan berikutnya',
-                icon: const Icon(Icons.chevron_right_rounded),
-                onPressed: () => move(1),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -305,22 +273,22 @@ class _TransactionTile extends StatelessWidget {
         child: InkWell(
           onTap: () => context.push(Routes.transaksiUbah(transaction.id)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: const BoxConstraints(minHeight: 68),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: fill,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(icon, size: 20, color: glyph),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -357,7 +325,7 @@ class _TransactionTile extends StatelessWidget {
                         TrailingAmount(
                           amount,
                           color: switch (transaction.type) {
-                            TransactionType.expense => colors.ink,
+                            TransactionType.expense => colors.expense,
                             TransactionType.income => colors.income,
                             TransactionType.transfer => colors.ink2,
                           },

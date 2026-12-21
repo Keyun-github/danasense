@@ -31,6 +31,24 @@ String formatDateTime(DateTime t) =>
 String formatMonth(DateTime month) =>
     DateFormat('MMMM y', 'id_ID').format(month);
 
+const _shortMonthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// E.g. `Mei` for 5 (1 = January).
+String shortMonthName(int month) => _shortMonthNames[month - 1];
+
 /// `Hari ini`, `Kemarin`, or e.g. `Sabtu, 19 Des 2026`.
 String formatDay(DateTime day, {required DateTime today}) {
   final now = dayOf(today);
