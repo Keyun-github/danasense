@@ -106,61 +106,66 @@ class ChoiceField<T extends Object> extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                style: AppTypography.formLabel.copyWith(
-                  color: enabled ? colors.ink : colors.ink2,
+        child: LayoutBuilder(
+          builder: (context, row) => Row(
+            children: [
+              // At most half the row; the value takes the rest, so it and the
+              // chevron end at the right edge.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: row.maxWidth / 2),
+                child: Text(
+                  label,
+                  style: AppTypography.formLabel.copyWith(
+                    color: enabled ? colors.ink : colors.ink2,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: chosen == null
-                  ? const SizedBox.shrink()
-                  : LayoutBuilder(
-                      builder: (context, constraints) => Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              chosen.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.formValue.copyWith(
-                                color: colors.ink2,
-                              ),
-                            ),
-                          ),
-                          if (chosen.trailing != null)
-                            // A very long amount shrinks, so part of the
-                            // label stays visible.
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: constraints.maxWidth * 0.7,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  chosen.trailing!,
-                                  maxLines: 1,
-                                  style: AppTypography.formValue.copyWith(
-                                    color: colors.ink2,
-                                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: chosen == null
+                    ? const SizedBox.shrink()
+                    : LayoutBuilder(
+                        builder: (context, constraints) => Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                chosen.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.formValue.copyWith(
+                                  color: colors.ink2,
                                 ),
                               ),
                             ),
-                        ],
+                            if (chosen.trailing != null)
+                              // A very long amount shrinks, so part of the
+                              // label stays visible.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * 0.7,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    chosen.trailing!,
+                                    maxLines: 1,
+                                    style: AppTypography.formValue.copyWith(
+                                      color: colors.ink2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-            ),
-            if (enabled) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
+              ),
+              if (enabled) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

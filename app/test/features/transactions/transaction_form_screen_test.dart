@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:danasense/app/app.dart';
 import 'package:danasense/app/router.dart';
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/transactions/presentation/transaction_form.dart';
@@ -278,7 +279,7 @@ void main() {
     transactions.hold = Completer();
     await tester.tap(submit);
     await tester.pump();
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('Batal'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     transactions.hold!.complete();
@@ -296,8 +297,9 @@ void main() {
 
   testWidgets('the form stays narrow on a wide screen', (tester) async {
     await open(tester, Routes.transaksiBaru, size: const Size(1200, 800));
+    expect(find.byType(TransactionForm), findsOneWidget);
     expect(
-      tester.getSize(find.byType(TransactionForm)).width,
+      tester.getSize(find.byKey(const Key('sheet'))).width,
       lessThanOrEqualTo(720),
     );
   });
@@ -323,9 +325,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Simpan scrolls clear of the system navigation bar', (
-    tester,
-  ) async {
+  testWidgets('the end of the form scrolls clear of the system navigation '
+      'bar; Simpan stays in the header', (tester) async {
     useBottomInset(tester, 48);
     await open(tester, Routes.transaksiBaru, size: const Size(400, 640));
     await tester.drag(
@@ -333,6 +334,86 @@ void main() {
       const Offset(0, -2000),
     );
     await tester.pumpAndSettle();
-    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(640 - 48));
+    final note = tester.getRect(
+      find.widgetWithText(TextField, 'Catatan (opsional)'),
+    );
+    expect(note.bottom, lessThanOrEqualTo(640 - 48));
+    final save = tester.getRect(submit);
+    expect(save.top, greaterThanOrEqualTo(54));
+    expect(save.bottom, lessThan(note.top));
+  });
+
+  testWidgets('edit mode: the red delete icon sits before Simpan', (
+    tester,
+  ) async {
+    await open(tester, Routes.transaksiUbah('t1'));
+    final icon = find.byIcon(Icons.delete_outline_rounded);
+    expect(icon, findsOneWidget);
+    expect(IconTheme.of(tester.element(icon)).color, AppColors.light.danger);
+    final batal = tester.getCenter(find.byTooltip('Batal'));
+    final title = tester.getCenter(find.text('Ubah pengeluaran'));
+    final hapus = tester.getCenter(find.byTooltip('Hapus'));
+    final save = tester.getCenter(submit);
+    expect(batal.dx, lessThan(title.dx));
+    expect(title.dx, lessThan(hapus.dx));
+    expect(hapus.dx, lessThan(save.dx));
+    expect((hapus.dy - save.dy).abs(), lessThan(1));
+  });
+
+  testWidgets('not found: the sheet with a disabled Simpan; Batal closes it', (
+    tester,
+  ) async {
+    await open(tester, Routes.transaksiUbah('nope'));
+    expect(find.byKey(const Key('sheet')), findsOneWidget);
+    expect(find.text('Ubah transaksi'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.tap(find.byTooltip('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(LargeTitleScaffold, 'Riwayat'), findsOneWidget);
+  });
+
+  testWidgets('both form routes open as sheets; reduce motion: in place at '
+      'once', (tester) async {
+    useReduceMotion(tester);
+    await pumpApp(
+      tester,
+      wallets: wallets,
+      categories: categories,
+      transactions: transactions,
+    );
+    final GoRouter router = ProviderScope.containerOf(
+      tester.element(find.byType(DanaSenseApp)),
+    ).read(routerProvider);
+    router.go(Routes.riwayat);
+    await tester.pumpAndSettle();
+    router.push(Routes.transaksiBaru);
+    await tester.pump();
+    expect(tester.getRect(find.byKey(const Key('sheet'))).top, 54);
+    await tester.tap(find.byTooltip('Batal'));
+    await tester.pump();
+    expect(find.byKey(const Key('sheet')), findsNothing);
+
+    router.push(Routes.transaksiUbah('t1'));
+    await tester.pump();
+    expect(tester.getRect(find.byKey(const Key('sheet'))).top, 54);
+    expect(find.text('Ubah pengeluaran'), findsOneWidget);
+  });
+
+  testWidgets('200% text on 360 dp in edit mode: the header fits', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    await open(tester, Routes.transaksiUbah('t1'), size: const Size(360, 640));
+    expect(tester.takeException(), isNull);
+    final sheet = tester.getRect(find.byKey(const Key('sheet')));
+    final batal = tester.getRect(find.byTooltip('Batal'));
+    final title = tester.getRect(find.text('Ubah pengeluaran'));
+    final hapus = tester.getRect(find.byTooltip('Hapus'));
+    final save = tester.getRect(submit);
+    expect(batal.left, greaterThanOrEqualTo(sheet.left));
+    expect(title.left, greaterThanOrEqualTo(batal.right));
+    expect(title.right, lessThanOrEqualTo(hapus.left));
+    expect(hapus.right, lessThanOrEqualTo(save.left));
+    expect(save.right, lessThanOrEqualTo(sheet.right));
   });
 }

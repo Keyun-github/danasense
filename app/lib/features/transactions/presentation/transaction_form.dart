@@ -3,21 +3,32 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/dates.dart';
 import '../../../core/errors.dart';
 import '../../../core/money.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/big_amount.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/date_time_field.dart';
+import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/rupiah_field.dart';
+import '../../../core/widgets/solid/form_cell.dart';
+import '../../../core/widgets/solid/pill_segmented.dart';
 import '../../categories/domain/category.dart';
+import '../../categories/presentation/category_style.dart';
 import '../../wallets/domain/wallet.dart';
 import '../domain/transaction.dart';
 import '../domain/transaction_draft.dart';
 import '../domain/transaction_options.dart';
 import 'line_editor.dart';
 
-/// Records or edits a transaction. After a successful [onSubmit] the form stays
-/// disabled, because its screen is about to close.
+/// Records or edits a transaction, as a sheet page with "Simpan" in its header
+/// (spec §8.6). After a successful [onSubmit] the form stays disabled, because
+/// its screen is about to close.
 class TransactionForm extends StatefulWidget {
   const TransactionForm({
     super.key,
+    required this.title,
+    this.actions = const [],
+    this.busy = false,
     this.initial,
     required this.wallets,
     required this.categories,
@@ -27,6 +38,14 @@ class TransactionForm extends StatefulWidget {
     required this.onCreateCategory,
     this.pickDateTime,
   });
+
+  final String title;
+
+  /// Shown in the header before "Simpan".
+  final List<Widget> actions;
+
+  /// A save or delete is running: nothing can be changed or saved.
+  final bool busy;
 
   /// The transaction being edited. Its type cannot be changed.
   final Transaction? initial;
@@ -168,63 +187,109 @@ class _TransactionFormState extends State<TransactionForm> {
   Widget build(BuildContext context) {
     final draft = _draft;
     final problem = draft.problem;
-    final colors = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
     final categoryType = _type.categoryType;
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          if (widget.initial == null)
-            SegmentedButton<TransactionType>(
-              showSelectedIcon: false,
-              segments: [
-                for (final type in TransactionType.values)
-                  ButtonSegment(
-                    value: type,
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(type.label),
+    return SheetPage(
+      title: widget.title,
+      actions: widget.actions,
+      onSave: problem == null && !_submitted && !widget.busy ? _submit : null,
+      body: AbsorbPointer(
+        absorbing: widget.busy,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.initial == null) ...[
+              PillSegmented<TransactionType>(
+                segments: [
+                  for (final type in TransactionType.values)
+                    ButtonSegment(
+                      value: type,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(type.label),
+                      ),
                     ),
-                  ),
+                ],
+                selected: _type,
+                onChanged: (type) => setState(() => _type = type),
+              ),
+              const SizedBox(height: 20),
+            ],
+            ..._bigNumber(draft, problem, colors),
+            const SizedBox(height: 20),
+            FormCell(
+              children: categoryType == null
+                  ? _transferFields()
+                  : [_walletField('Dompet'), _dateField()],
+            ),
+            ..._balanceNotice(draft, colors),
+            if (categoryType != null) ..._lineFields(categoryType, colors),
+            const SizedBox(height: 24),
+            FormCell(
+              children: [
+                TextField(
+                  controller: _note,
+                  maxLength: 200,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: _cellText('Catatan (opsional)'),
+                ),
               ],
-              selected: {_type},
-              onSelectionChanged: (types) =>
-                  setState(() => _type = types.single),
             ),
-          if (categoryType == null)
-            ..._transferFields()
-          else
-            ..._lineFields(categoryType, draft.total),
-          TextField(
-            controller: _note,
-            maxLength: 200,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Catatan (opsional)',
-              border: OutlineInputBorder(),
-              counterText: '',
-            ),
-          ),
-          ..._balanceNotice(draft),
-          if (_error != null)
-            Text(
-              _error!,
-              key: const Key('tx-form-error'),
-              style: TextStyle(color: colors.error),
-            ),
-          if (problem != null)
-            Text(problem, style: TextStyle(color: colors.onSurfaceVariant)),
-          FilledButton(
-            onPressed: problem != null || _submitted ? null : _submit,
-            child: const Text('Simpan'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  /// A labelled text field that fills a form cell row.
+  InputDecoration _cellText(String label) => cellFieldDecoration(
+    labelText: label,
+    contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+  ).copyWith(counterText: '');
+
+  /// The amount to be recorded, and right under it the messages that explain
+  /// a disabled "Simpan" (spec §7 item 9).
+  List<Widget> _bigNumber(
+    TransactionDraft draft,
+    String? problem,
+    AppColors colors,
+  ) => [
+    Text(
+      _type == TransactionType.transfer ? 'Jumlah' : 'Total',
+      textAlign: TextAlign.center,
+      style: AppTypography.smallLabel.copyWith(color: colors.ink2),
+    ),
+    const SizedBox(height: 2),
+    BigAmount(
+      draft.total,
+      textKey: const Key('tx-total'),
+      style: AppTypography.heroAmount,
+      color: colors.ink,
+      currencyStyle: AppTypography.heroCurrency,
+      currencyColor: colors.ink2,
+      alignment: Alignment.center,
+    ),
+    if (_error != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          _error!,
+          key: const Key('tx-form-error'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.danger),
+        ),
+      ),
+    if (problem != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          problem,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.ink2),
+        ),
+      ),
+  ];
 
   Widget _walletField(String label) => ChoiceField<String>(
     key: const Key('tx-wallet'),
@@ -258,10 +323,13 @@ class _TransactionFormState extends State<TransactionForm> {
     return [
       _walletField('Dari dompet'),
       if (destinations.isEmpty)
-        _NothingToChoose(
-          message: 'Pindah dana butuh minimal dua dompet aktif.',
-          action: 'Buat dompet',
-          onPressed: widget.onCreateWallet,
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _NothingToChoose(
+            message: 'Pindah dana butuh minimal dua dompet aktif.',
+            action: 'Buat dompet',
+            onPressed: widget.onCreateWallet,
+          ),
         )
       else
         ChoiceField<String>(
@@ -271,97 +339,139 @@ class _TransactionFormState extends State<TransactionForm> {
           choices: destinations,
           onChanged: (id) => setState(() => _toWalletId = id),
         ),
-      RupiahField(
-        key: const Key('tx-transfer-amount'),
-        controller: _transferAmount,
-        label: 'Jumlah',
-        onChanged: (_) => _refresh(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 4),
+        child: RupiahField(
+          key: const Key('tx-transfer-amount'),
+          controller: _transferAmount,
+          label: 'Jumlah',
+          onChanged: (_) => _refresh(),
+        ),
       ),
       _dateField(),
     ];
   }
 
-  List<Widget> _lineFields(CategoryType type, int total) {
+  List<Widget> _lineFields(CategoryType type, AppColors colors) {
     final choices = _categoryChoices(type);
-    final titles = Theme.of(context).textTheme.titleMedium;
     return [
-      _walletField('Dompet'),
-      _dateField(),
-      TextField(
-        controller: _merchant,
-        maxLength: 80,
-        textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: type == CategoryType.expense
-              ? 'Toko / penerima (opsional)'
-              : 'Dari siapa (opsional)',
-          border: const OutlineInputBorder(),
-          counterText: '',
-        ),
-      ),
-      if (choices.isEmpty)
-        _NothingToChoose(
-          message: 'Belum ada kategori ${type.label.toLowerCase()}.',
-          action: 'Buat kategori',
-          onPressed: () => widget.onCreateCategory(type),
-        ),
-      for (final (index, line) in _lines.indexed)
-        LineEditor(
-          key: ObjectKey(line),
-          line: line,
-          index: index,
-          type: type,
-          categories: choices,
-          onChanged: _refresh,
-          onRemove: _lines.length > 1 ? () => _removeLine(line) : null,
-        ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => setState(() => _lines.add(LineInput())),
-          icon: const Icon(Icons.add),
-          label: const Text('Tambah baris'),
-        ),
-      ),
-      Row(
-        spacing: 16,
+      const SizedBox(height: 16),
+      FormCell(
         children: [
-          Text('Total', style: titles),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                formatRupiah(total),
-                key: const Key('tx-total'),
-                style: titles,
-              ),
+          TextField(
+            controller: _merchant,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.words,
+            decoration: _cellText(
+              type == CategoryType.expense
+                  ? 'Toko / penerima (opsional)'
+                  : 'Dari siapa (opsional)',
             ),
           ),
         ],
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+        child: Text(
+          'Rincian',
+          style: AppTypography.group.copyWith(color: colors.ink),
+        ),
+      ),
+      if (choices.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: _NothingToChoose(
+            message: 'Belum ada kategori ${type.label.toLowerCase()}.',
+            action: 'Buat kategori',
+            onPressed: () => widget.onCreateCategory(type),
+          ),
+        ),
+      FormCell(
+        children: [
+          for (final (index, line) in _lines.indexed)
+            LineEditor(
+              key: ObjectKey(line),
+              line: line,
+              index: index,
+              type: type,
+              categories: choices,
+              iconFor: (id) => _categoryIcon(id, colors),
+              onChanged: _refresh,
+              onRemove: _lines.length > 1 ? () => _removeLine(line) : null,
+            ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: () => setState(() => _lines.add(LineInput())),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Tambah baris'),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          'Total dihitung dari jumlah semua baris.',
+          style: AppTypography.caption.copyWith(color: colors.ink2),
+        ),
+      ),
     ];
   }
 
-  List<Widget> _balanceNotice(TransactionDraft draft) {
+  /// A 24-dp circle with the category's glyph on its colour, as in Riwayat.
+  Widget _categoryIcon(String? id, AppColors colors) {
+    final category = widget.categories
+        .where((category) => category.id == id)
+        .firstOrNull;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final glyph = category == null
+        ? colors.ink2
+        : categoryColor(category.color, colors.ink2);
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: category == null
+            ? colors.well
+            : glyph.withValues(alpha: dark ? 0.22 : 0.14),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        category == null
+            ? Icons.category_outlined
+            : categoryIcon(category.icon),
+        size: 14,
+        color: glyph,
+      ),
+    );
+  }
+
+  /// Directly under the date and wallet cell, because it is about them.
+  List<Widget> _balanceNotice(TransactionDraft draft, AppColors colors) {
     final names = walletsNotAffected(
       draft,
       widget.wallets,
     ).map((wallet) => wallet.name).join(' dan ');
     if (names.isEmpty) return const [];
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          const Icon(Icons.info_outline, size: 20),
-          Expanded(
-            child: Text(
-              'Waktu ini sebelum saldo awal $names. Transaksi tetap dicatat, '
-              'tetapi saldo $names tidak berubah.',
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            Icon(Icons.info_outline_rounded, size: 16, color: colors.ink2),
+            Expanded(
+              child: Text(
+                'Waktu ini sebelum saldo awal $names. Transaksi tetap dicatat, '
+                'tetapi saldo $names tidak berubah.',
+                style: AppTypography.caption.copyWith(color: colors.ink2),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ];
   }

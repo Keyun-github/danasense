@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/widgets/glass/sheet_page.dart';
 import '../features/auth/application/current_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/categories/domain/category.dart';
@@ -147,12 +148,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.transaksiBaru,
-        builder: (context, state) => const TransactionFormScreen(),
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: const TransactionFormScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.transaksiUbah(':id'),
-        builder: (context, state) =>
-            TransactionFormScreen(transactionId: state.pathParameters['id']),
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: TransactionFormScreen(
+            transactionId: state.pathParameters['id'],
+          ),
+        ),
       ),
     ],
   );

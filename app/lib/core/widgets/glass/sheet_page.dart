@@ -1,0 +1,184 @@
+import 'dart:math' as math;
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/app_colors.dart';
+import '../../theme/app_typography.dart';
+import '../content_width.dart';
+import '../solid/round_icon_button.dart';
+
+/// The route page for a [SheetPage]. The page itself animates: it reads the
+/// route animation, so the transition here leaves the child as it is. With
+/// [reduceMotion] the sheet is in place at once.
+Page<T> sheetPage<T>({
+  required LocalKey key,
+  required bool reduceMotion,
+  required Widget child,
+}) => CustomTransitionPage<T>(
+  key: key,
+  opaque: true,
+  // (plan) 320 ms in, 260 ms out.
+  transitionDuration: reduceMotion
+      ? Duration.zero
+      : const Duration(milliseconds: 320),
+  reverseTransitionDuration: reduceMotion
+      ? Duration.zero
+      : const Duration(milliseconds: 260),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
+  child: child,
+);
+
+/// A form page drawn as a sheet (spec §7 item 9): it slides up over the
+/// dimmed canvas, with ✕ ("Batal"), the title, [actions] and "Simpan" in its
+/// header and [body] scrolling below. No blur: nothing moves behind it.
+class SheetPage extends StatelessWidget {
+  const SheetPage({
+    super.key,
+    required this.title,
+    required this.onSave,
+    this.actions = const [],
+    required this.body,
+  });
+
+  final String title;
+
+  /// Null disables "Simpan".
+  final VoidCallback? onSave;
+
+  /// Shown before "Simpan".
+  final List<Widget> actions;
+  final Widget body;
+
+  static final _slide = Tween<Offset>(
+    begin: const Offset(0, 1),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final animation =
+        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+
+    final sheet = DecoratedBox(
+      key: const Key('sheet'),
+      decoration: ShapeDecoration(
+        color: highContrast ? colors.card : colors.sheet,
+        // (plan) The bottom stays square: it runs off the screen edge.
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+        ),
+        shadows: highContrast
+            ? null
+            : [
+                BoxShadow(
+                  color: colors.sheetShadow,
+                  blurRadius: 40,
+                  offset: const Offset(0, -10),
+                ),
+              ],
+      ),
+      child: Column(
+        children: [
+          _SheetHeader(title: title, onSave: onSave, actions: actions),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + padding.bottom),
+              child: body,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      backgroundColor: const Color(0x00000000),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(
+              opacity: animation,
+              child: ColoredBox(
+                color: colors.canvas,
+                child: ColoredBox(color: colors.sheetBackdrop),
+              ),
+            ),
+          ),
+          Positioned(
+            top: math.max(54, padding.top + 8),
+            left: 8,
+            right: 8,
+            bottom: 0,
+            child: SlideTransition(
+              position: animation.drive(_slide),
+              child: ContentWidth(child: sheet),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({
+    required this.title,
+    required this.onSave,
+    required this.actions,
+  });
+
+  final String title;
+  final VoidCallback? onSave;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    // At least 64 tall; it grows with the title at very large text sizes.
+    final height = math.max(
+      64.0,
+      MediaQuery.textScalerOf(context).scale(22) + 16,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: SizedBox(
+        height: height,
+        // Centers the title on the sheet when it fits between the buttons.
+        child: NavigationToolbar(
+          middleSpacing: 8,
+          leading: RoundIconButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Batal',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          middle: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.sheetTitle.copyWith(color: colors.ink),
+            ),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ...actions,
+              FilledButton(
+                onPressed: onSave,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  textStyle: AppTypography.smallButton,
+                ),
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

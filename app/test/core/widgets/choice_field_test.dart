@@ -54,6 +54,22 @@ void main() {
     );
   });
 
+  testWidgets('row: the value and chevron sit at the right edge', (
+    tester,
+  ) async {
+    await pump(tester, value: 'go');
+    // 16 dp padding at each side of the 400-dp row.
+    expect(
+      tester.getRect(find.byIcon(Icons.chevron_right_rounded)).right,
+      400 - 16,
+    );
+    expect(
+      tester.getRect(find.text('GoPay')).right,
+      tester.getRect(find.byIcon(Icons.chevron_right_rounded)).left - 4,
+    );
+    expect(tester.getRect(find.text('Dompet')).left, 16);
+  });
+
   testWidgets('nothing chosen shows only the label and the chevron', (
     tester,
   ) async {

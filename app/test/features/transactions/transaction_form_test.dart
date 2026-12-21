@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/theme/app_theme.dart';
+import 'package:danasense/core/theme/app_typography.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/transactions/domain/transaction_draft.dart';
@@ -41,30 +43,33 @@ void main() {
     List<Category>? categories,
     Future<void> Function(TransactionDraft)? onSubmit,
     DateTime? picked,
+    Size size = const Size(400, 1600),
   }) async {
-    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(Brightness.light),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: TransactionForm(
-              initial: initial,
-              wallets: wallets ?? [gopay, bca],
-              categories: categories ?? [makan, kopi, gaji],
-              now: () => DateTime(2026, 12, 19, 14, 5, 30),
-              pickDateTime: (_, _) async => picked,
-              onSubmit: onSubmit ?? (draft) async => saved.add(draft),
-              onCreateWallet: () => asked.add('dompet'),
-              onCreateCategory: (type) => asked.add(type.name),
-            ),
-          ),
+        home: TransactionForm(
+          title: 'Tambah transaksi',
+          initial: initial,
+          wallets: wallets ?? [gopay, bca],
+          categories: categories ?? [makan, kopi, gaji],
+          now: () => DateTime(2026, 12, 19, 14, 5, 30),
+          pickDateTime: (_, _) async => picked,
+          onSubmit: onSubmit ?? (draft) async => saved.add(draft),
+          onCreateWallet: () => asked.add('dompet'),
+          onCreateCategory: (type) => asked.add(type.name),
         ),
       ),
     );
   }
+
+  String total(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('tx-total')))
+      .textSpan!
+      .toPlainText();
 
   bool enabled(WidgetTester tester) =>
       tester.widget<FilledButton>(submit).onPressed != null;
@@ -119,10 +124,7 @@ void main() {
       findsOneWidget,
     );
     await enter(tester, 'line-amount-1', '20000');
-    expect(
-      tester.widget<Text>(find.byKey(const Key('tx-total'))).data,
-      'Rp63.000',
-    );
+    expect(total(tester), 'Rp63.000');
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Toko / penerima (opsional)'),
@@ -393,5 +395,263 @@ void main() {
     expect(find.text('Pesan uji'), findsOneWidget);
     expect(inside('line-amount-0', '5.000'), findsOneWidget);
     expect(enabled(tester), isTrue);
+  });
+
+  Rect rectOf(WidgetTester tester, Finder finder) => tester.getRect(finder);
+
+  testWidgets('the hint and the save error sit right under the big number', (
+    tester,
+  ) async {
+    await pumpForm(
+      tester,
+      onSubmit: (_) async => throw const AppFailure('Pesan uji'),
+    );
+    final number = rectOf(tester, find.byKey(const Key('tx-total')));
+    final hint = rectOf(
+      tester,
+      find.text('Pilih kategori untuk setiap baris.'),
+    );
+    expect(hint.top, greaterThan(number.bottom));
+    expect(
+      hint.bottom,
+      lessThan(rectOf(tester, find.byKey(const Key('tx-wallet'))).top),
+    );
+
+    // A rejected save, then the form is wrong again: the error comes first.
+    await choose(tester, 'line-category-0', 'Makan');
+    await enter(tester, 'line-amount-0', '5000');
+    await save(tester);
+    await enter(tester, 'line-amount-0', '');
+    final error = rectOf(tester, find.byKey(const Key('tx-form-error')));
+    final problem = rectOf(
+      tester,
+      find.text('Isi jumlah setiap baris, lebih dari Rp0.'),
+    );
+    expect(
+      error.top,
+      greaterThan(rectOf(tester, find.byKey(const Key('tx-total'))).bottom),
+    );
+    expect(error.bottom, lessThanOrEqualTo(problem.top));
+    expect(
+      problem.bottom,
+      lessThan(rectOf(tester, find.byKey(const Key('tx-wallet'))).top),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tx-form-error'))).style?.color,
+      AppColors.light.danger,
+    );
+  });
+
+  testWidgets('Simpan in the header stays disabled until the form is valid', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+    expect(find.byTooltip('Batal'), findsOneWidget);
+    expect(find.text('Tambah transaksi'), findsOneWidget);
+    expect(
+      rectOf(tester, submit).bottom,
+      lessThan(rectOf(tester, find.byKey(const Key('tx-total'))).top),
+    );
+    expect(enabled(tester), isFalse);
+    await choose(tester, 'line-category-0', 'Makan');
+    expect(enabled(tester), isFalse);
+    await enter(tester, 'line-amount-0', '5000');
+    expect(enabled(tester), isTrue);
+    await enter(tester, 'line-amount-0', '0');
+    expect(enabled(tester), isFalse);
+  });
+
+  testWidgets('the big number: Total, the sum in ink, Rp in ink2', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+    expect(total(tester), 'Rp0');
+    expect(
+      rectOf(tester, find.text('Total')).bottom,
+      lessThanOrEqualTo(rectOf(tester, find.byKey(const Key('tx-total'))).top),
+    );
+    await choose(tester, 'line-category-0', 'Makan');
+    await enter(tester, 'line-amount-0', '43000');
+    final spans =
+        (tester.widget<Text>(find.byKey(const Key('tx-total'))).textSpan!
+                as TextSpan)
+            .children!;
+    expect(spans.first.style!.color, AppColors.light.ink2);
+    expect(spans.last.style!.color, AppColors.light.ink);
+    expect(spans.last.style!.fontSize, AppTypography.heroAmount.fontSize);
+  });
+
+  testWidgets('the balance notice sits under the date cell, above the '
+      'merchant field', (tester) async {
+    final opening = DateTime(2026, 12, 19, 10);
+    await pumpForm(
+      tester,
+      wallets: [
+        bca.copyWith(openingBalanceAt: opening),
+        gopay,
+      ],
+      picked: DateTime(2026, 12, 18, 9),
+    );
+    await tester.tap(find.byKey(const Key('tx-date')));
+    await tester.pumpAndSettle();
+    final notice = rectOf(tester, find.textContaining('tidak berubah'));
+    expect(
+      notice.top,
+      greaterThan(rectOf(tester, find.byKey(const Key('tx-date'))).bottom),
+    );
+    expect(
+      notice.bottom,
+      lessThan(
+        rectOf(
+          tester,
+          find.widgetWithText(TextField, 'Toko / penerima (opsional)'),
+        ).top,
+      ),
+    );
+  });
+
+  testWidgets('a transfer shows its amount as the big number, labelled '
+      'Jumlah', (tester) async {
+    await pumpForm(tester);
+    await tester.tap(find.text('Pindah dana'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total'), findsNothing);
+    expect(find.text('Total dihitung dari jumlah semua baris.'), findsNothing);
+    expect(total(tester), 'Rp0');
+
+    await choose(tester, 'tx-to-wallet', 'GoPay');
+    await enter(tester, 'tx-transfer-amount', '50000');
+    expect(total(tester), 'Rp50.000');
+    final number = rectOf(tester, find.byKey(const Key('tx-total')));
+    // The label is the first "Jumlah"; the field's hint comes later.
+    expect(
+      rectOf(tester, find.text('Jumlah').first).bottom,
+      lessThanOrEqualTo(number.top),
+    );
+
+    // One cell: from, to, amount, date.
+    final from = rectOf(tester, find.byKey(const Key('tx-wallet')));
+    final to = rectOf(tester, find.byKey(const Key('tx-to-wallet')));
+    final amount = rectOf(tester, find.byKey(const Key('tx-transfer-amount')));
+    final date = rectOf(tester, find.byKey(const Key('tx-date')));
+    expect(from.top, greaterThan(number.bottom));
+    expect(to.top, greaterThanOrEqualTo(from.bottom));
+    expect(amount.top, greaterThanOrEqualTo(to.bottom));
+    expect(date.top, greaterThanOrEqualTo(amount.bottom));
+  });
+
+  testWidgets('a line: description and amount on top, the category below', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+    final description = rectOf(
+      tester,
+      find.byKey(const Key('line-description-0')),
+    );
+    final amount = rectOf(tester, find.byKey(const Key('line-amount-0')));
+    final category = rectOf(tester, find.byKey(const Key('line-category-0')));
+    expect(description.right, lessThanOrEqualTo(amount.left));
+    expect(amount.width, 140);
+    expect(category.top, greaterThanOrEqualTo(description.bottom));
+    expect(category.top, greaterThanOrEqualTo(amount.bottom));
+    expect(find.text('Deskripsi (opsional)'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('line-amount-0')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .textAlign,
+      TextAlign.end,
+    );
+    expect(find.byIcon(Icons.category_outlined), findsOneWidget);
+
+    await choose(tester, 'line-category-0', 'Makan');
+    expect(find.byIcon(Icons.category_outlined), findsNothing);
+  });
+
+  testWidgets('the footnote and Tambah baris sit under the lines', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+    await tester.tap(find.text('Tambah baris'));
+    await tester.pumpAndSettle();
+    final merchant = rectOf(
+      tester,
+      find.widgetWithText(TextField, 'Toko / penerima (opsional)'),
+    );
+    final heading = rectOf(tester, find.text('Rincian'));
+    final firstLine = rectOf(
+      tester,
+      find.byKey(const Key('line-description-0')),
+    );
+    final lastLine = rectOf(tester, find.byKey(const Key('line-category-1')));
+    final add = rectOf(tester, find.text('Tambah baris'));
+    final footnote = rectOf(
+      tester,
+      find.text('Total dihitung dari jumlah semua baris.'),
+    );
+    final note = rectOf(
+      tester,
+      find.widgetWithText(TextField, 'Catatan (opsional)'),
+    );
+    expect(heading.top, greaterThan(merchant.bottom));
+    expect(firstLine.top, greaterThan(heading.bottom));
+    expect(add.top, greaterThan(lastLine.bottom));
+    expect(footnote.top, greaterThan(add.bottom));
+    expect(note.top, greaterThan(footnote.bottom));
+  });
+
+  Future<void> openKeyboardOn(WidgetTester tester, Finder field) async {
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('with the keyboard open the note field scrolls into view', (
+    tester,
+  ) async {
+    await pumpForm(tester, size: const Size(400, 800));
+    final note = find.widgetWithText(TextField, 'Catatan (opsional)');
+    await openKeyboardOn(tester, note);
+    expect(tester.takeException(), isNull);
+    expect(rectOf(tester, note).bottom, lessThanOrEqualTo(800 - 300));
+    expect(submit, findsOneWidget);
+    expect(rectOf(tester, submit).top, greaterThanOrEqualTo(54));
+  });
+
+  testWidgets('with the keyboard open the last amount scrolls into view', (
+    tester,
+  ) async {
+    await pumpForm(tester, size: const Size(400, 800));
+    for (var i = 0; i < 2; i++) {
+      await tester.ensureVisible(find.text('Tambah baris'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tambah baris'));
+      await tester.pumpAndSettle();
+    }
+    final amount = find.byKey(const Key('line-amount-2'));
+    await openKeyboardOn(tester, amount);
+    expect(tester.takeException(), isNull);
+    expect(rectOf(tester, amount).bottom, lessThanOrEqualTo(800 - 300));
+    expect(rectOf(tester, submit).top, greaterThanOrEqualTo(54));
+  });
+
+  testWidgets('a 15-digit total shrinks to fit 360 dp at 200%', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpForm(tester, size: const Size(360, 640));
+    await enter(tester, 'line-amount-0', '999999999999999');
+    expect(tester.takeException(), isNull);
+    expect(total(tester), 'Rp999.999.999.999.999');
+    final number = rectOf(tester, find.byKey(const Key('tx-total')));
+    expect(number.left, greaterThanOrEqualTo(8 + 16));
+    expect(number.right, lessThanOrEqualTo(360 - 8 - 16));
   });
 }

@@ -5,8 +5,9 @@ import 'package:uuid/uuid.dart';
 
 import '../../../app/router.dart';
 import '../../../core/clock.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/glass/sheet_page.dart';
 import '../../categories/application/categories_controller.dart';
 import '../../wallets/application/wallets_controller.dart';
 import '../application/transactions.dart';
@@ -94,54 +95,45 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       loading = _initial == null && month.isLoading;
     }
     final type = _initial?.type;
+    final title = _isNew
+        ? 'Tambah transaksi'
+        : 'Ubah ${type?.label.toLowerCase() ?? 'transaksi'}';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isNew
-              ? 'Tambah transaksi'
-              : 'Ubah ${type?.label.toLowerCase() ?? 'transaksi'}',
-        ),
-        actions: [
-          if (type != null)
-            IconButton(
-              tooltip: 'Hapus',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _busy ? null : _delete,
-            ),
-        ],
-      ),
-      body: ContentWidth(
-        child: loading
-            ? const Center(child: CircularProgressIndicator())
-            : !_isNew && type == null
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
+    if (loading || (!_isNew && type == null)) {
+      return SheetPage(
+        title: title,
+        onSave: null,
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : const Text(
                   'Transaksi tidak ditemukan.',
                   textAlign: TextAlign.center,
                 ),
-              )
-            : SingleChildScrollView(
-                // Edge to edge: keep Simpan clear of the system navigation bar.
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                child: AbsorbPointer(
-                  absorbing: _busy,
-                  child: TransactionForm(
-                    initial: _initial,
-                    wallets: ref.watch(walletsProvider).value ?? const [],
-                    categories: ref.watch(categoriesProvider).value ?? const [],
-                    now: ref.watch(clockProvider),
-                    onSubmit: _save,
-                    onCreateWallet: () => context.push(Routes.dompetBaru),
-                    onCreateCategory: (type) =>
-                        context.push(Routes.kategoriBaruFor(type)),
-                  ),
-                ),
-              ),
-      ),
+        ),
+      );
+    }
+
+    return TransactionForm(
+      title: title,
+      busy: _busy,
+      actions: [
+        if (type != null)
+          IconButton(
+            tooltip: 'Hapus',
+            icon: const Icon(Icons.delete_outline_rounded),
+            color: AppColors.of(context).danger,
+            onPressed: _busy ? null : _delete,
+          ),
+      ],
+      initial: _initial,
+      wallets: ref.watch(walletsProvider).value ?? const [],
+      categories: ref.watch(categoriesProvider).value ?? const [],
+      now: ref.watch(clockProvider),
+      onSubmit: _save,
+      onCreateWallet: () => context.push(Routes.dompetBaru),
+      onCreateCategory: (type) => context.push(Routes.kategoriBaruFor(type)),
     );
   }
 }

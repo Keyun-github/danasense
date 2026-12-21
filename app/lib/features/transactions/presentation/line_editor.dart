@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/rupiah_field.dart';
+import '../../../core/widgets/solid/form_cell.dart';
 import '../../categories/domain/category.dart';
 import '../domain/transaction.dart';
 import '../domain/transaction_draft.dart';
@@ -42,8 +43,9 @@ class LineInput {
   }
 }
 
-/// Edits one line. Key it by its [line], so that removing another line does
-/// not move text between them.
+/// Edits one line, in place inside a form cell (spec §8.6): the description
+/// and the amount on top, the category below. Key it by its [line], so that
+/// removing another line does not move text between them.
 class LineEditor extends StatelessWidget {
   const LineEditor({
     super.key,
@@ -51,6 +53,7 @@ class LineEditor extends StatelessWidget {
     required this.index,
     required this.type,
     required this.categories,
+    required this.iconFor,
     required this.onChanged,
     required this.onRemove,
   });
@@ -59,6 +62,9 @@ class LineEditor extends StatelessWidget {
   final int index;
   final CategoryType type;
   final List<Choice<String>> categories;
+
+  /// The small icon in front of the chosen category; null when none is.
+  final Widget Function(String? categoryId) iconFor;
   final VoidCallback onChanged;
 
   /// Null while this is the only line.
@@ -66,56 +72,75 @@ class LineEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Row(
-              children: [
-                Expanded(
+    // Like the picker: a category that is not among the choices is none.
+    final chosen = line.categoryFor(type);
+    final categoryId = categories.any((choice) => choice.value == chosen)
+        ? chosen
+        : null;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 4, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: Key('line-description-$index'),
+                  controller: line.description,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: cellFieldDecoration(
+                    hintText: 'Deskripsi (opsional)',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  ).copyWith(counterText: ''),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 140,
+                child: RupiahField(
+                  key: Key('line-amount-$index'),
+                  controller: line.amount,
+                  label: 'Jumlah',
+                  borderless: true,
+                  textAlign: TextAlign.end,
+                  onChanged: (_) => onChanged(),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
                   child: ChoiceField<String>(
                     key: Key('line-category-$index'),
                     label: 'Kategori',
-                    value: line.categoryFor(type),
+                    value: categoryId,
                     choices: categories,
+                    compact: true,
+                    leading: iconFor(categoryId),
                     onChanged: (id) {
                       line.choose(type, id);
                       onChanged();
                     },
                   ),
                 ),
-                if (onRemove != null)
-                  IconButton(
-                    key: Key('line-remove-$index'),
-                    tooltip: 'Hapus baris',
-                    icon: const Icon(Icons.close),
-                    onPressed: onRemove,
-                  ),
-              ],
-            ),
-            RupiahField(
-              key: Key('line-amount-$index'),
-              controller: line.amount,
-              label: 'Jumlah',
-              onChanged: (_) => onChanged(),
-            ),
-            TextField(
-              key: Key('line-description-$index'),
-              controller: line.description,
-              maxLength: 80,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi (opsional)',
-                border: OutlineInputBorder(),
-                counterText: '',
               ),
-            ),
-          ],
-        ),
+              if (onRemove != null)
+                IconButton(
+                  key: Key('line-remove-$index'),
+                  tooltip: 'Hapus baris',
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: onRemove,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
