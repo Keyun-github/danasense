@@ -56,38 +56,29 @@ ThemeData buildAppTheme(Brightness brightness) {
 
   final base = ThemeData(brightness: brightness, useMaterial3: true).textTheme
       .apply(
-        fontFamily: AppTypography.text,
+        fontFamily: AppTypography.family,
         bodyColor: c.ink,
         displayColor: c.ink,
       );
   final textTheme = base.copyWith(
     displayLarge: AppTypography.heroAmount.copyWith(color: c.ink),
-    displayMedium: base.displayMedium?.copyWith(
-      fontFamily: AppTypography.display,
-    ),
-    displaySmall: base.displaySmall?.copyWith(
-      fontFamily: AppTypography.display,
-    ),
     headlineLarge: AppTypography.largeTitle.copyWith(color: c.ink),
-    headlineMedium: base.headlineMedium?.copyWith(
-      fontFamily: AppTypography.display,
-    ),
+    headlineMedium: AppTypography.cardAmount.copyWith(color: c.ink),
     headlineSmall: AppTypography.cardAmount.copyWith(color: c.ink),
     titleLarge: AppTypography.section.copyWith(color: c.ink),
     titleMedium: AppTypography.rowTitle.copyWith(color: c.ink),
     titleSmall: AppTypography.group.copyWith(color: c.ink),
     bodyLarge: AppTypography.body.copyWith(color: c.ink),
-    bodyMedium: const TextStyle(
-      fontFamily: AppTypography.text,
+    // (plan) body at 15/20.
+    bodyMedium: AppTypography.body.copyWith(
       fontSize: 15,
       height: 20 / 15,
-      fontWeight: FontWeight.w400,
-      letterSpacing: -0.1,
-    ).copyWith(color: c.ink),
+      color: c.ink,
+    ),
     bodySmall: AppTypography.caption.copyWith(color: c.ink2),
     labelLarge: AppTypography.button.copyWith(color: c.ink),
-    labelMedium: AppTypography.smallDate.copyWith(color: c.ink),
-    labelSmall: AppTypography.tabLabel.copyWith(color: c.ink),
+    labelMedium: AppTypography.smallLabel.copyWith(color: c.ink),
+    labelSmall: AppTypography.monthYear.copyWith(color: c.ink),
   );
 
   const stadium = StadiumBorder();
@@ -106,7 +97,7 @@ ThemeData buildAppTheme(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
-    fontFamily: AppTypography.text,
+    fontFamily: AppTypography.family,
     colorScheme: scheme,
     textTheme: textTheme,
     scaffoldBackgroundColor: c.canvas,
@@ -120,7 +111,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
       foregroundColor: c.ink,
       centerTitle: true,
-      titleTextStyle: AppTypography.button.copyWith(color: c.ink),
+      titleTextStyle: AppTypography.sheetTitle.copyWith(color: c.ink),
       systemOverlayStyle: overlayStyleFor(brightness),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -231,11 +222,11 @@ ThemeData buildAppTheme(Brightness brightness) {
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AppTypography.tabLabel.copyWith(
+            ? AppTypography.smallButton.copyWith(
                 fontWeight: FontWeight.w600,
                 color: c.ink,
               )
-            : AppTypography.tabLabel.copyWith(color: c.ink2),
+            : AppTypography.smallButton.copyWith(color: c.ink2),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(

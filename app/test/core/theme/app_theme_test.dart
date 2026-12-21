@@ -57,19 +57,20 @@ void main() {
 
   test('type scale follows the spec', () {
     final t = buildAppTheme(Brightness.light).textTheme;
-    expect(t.headlineLarge!.fontSize, 34);
-    expect(t.headlineLarge!.height, closeTo(41 / 34, 0.001));
-    expect(t.headlineLarge!.fontWeight, FontWeight.w700);
+    expect(t.headlineLarge!.fontFamily, 'PlusJakartaSans');
+    expect(t.headlineLarge!.fontSize, 32);
+    expect(t.headlineLarge!.height, closeTo(38 / 32, 0.001));
+    expect(t.headlineLarge!.fontWeight, FontWeight.w800);
     expect(t.headlineLarge!.letterSpacing, -0.9);
-    expect(t.headlineLarge!.fontFamily, 'InterDisplay');
-    expect(t.displayLarge!.fontSize, 52);
-    expect(t.displayLarge!.fontWeight, FontWeight.w300);
-    expect(t.bodyLarge!.fontSize, 17);
-    expect(t.bodyLarge!.fontFamily, 'Inter');
+    expect(t.displayLarge!.fontSize, 44);
+    expect(t.displayLarge!.fontWeight, FontWeight.w800);
+    expect(t.bodyLarge!.fontSize, 16);
     expect(t.bodyLarge!.color, AppColors.light.ink);
     expect(t.bodySmall!.fontSize, 13);
+    expect(t.bodySmall!.fontWeight, FontWeight.w500);
     expect(t.bodySmall!.color, AppColors.light.ink2);
     expect(t.labelSmall!.fontSize, 11);
+    expect(AppTypography.monthName.fontWeight, FontWeight.w800);
   });
 
   test('money style uses tabular figures', () {
@@ -128,12 +129,15 @@ void main() {
     }
   });
 
-  testWidgets('the Inter license is registered', (tester) async {
+  testWidgets('the Plus Jakarta Sans license is registered', (tester) async {
     registerFontLicenses();
     final entries = await tester.runAsync(
       () => LicenseRegistry.licenses.toList(),
     );
-    final inter = entries!.where((e) => e.packages.contains('Inter')).toList();
+    expect(entries!.where((e) => e.packages.contains('Inter')), isEmpty);
+    final inter = entries
+        .where((e) => e.packages.contains('Plus Jakarta Sans'))
+        .toList();
     expect(inter, hasLength(1));
     expect(
       inter.single.paragraphs.map((p) => p.text).join(' '),

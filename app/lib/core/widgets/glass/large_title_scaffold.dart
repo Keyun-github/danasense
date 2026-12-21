@@ -136,7 +136,7 @@ class _CompactBar extends StatelessWidget {
                   ),
                   child: Text(
                     title,
-                    style: AppTypography.button.copyWith(
+                    style: AppTypography.sheetTitle.copyWith(
                       color: AppColors.of(context).ink,
                     ),
                     maxLines: 1,

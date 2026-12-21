@@ -117,7 +117,7 @@ class _GlassMenuRoute<T> extends PopupRoute<T> {
       return width;
     }
 
-    final label = AppTypography.body;
+    final label = AppTypography.menuItem;
     final trailing = AppTypography.money(AppTypography.caption);
     var widest = 0.0;
     for (final item in items) {
@@ -310,7 +310,7 @@ class _MenuItemRow<T> extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.body.copyWith(color: color),
+                  style: AppTypography.menuItem.copyWith(color: color),
                 ),
               ),
               if (item.trailing != null) ...[

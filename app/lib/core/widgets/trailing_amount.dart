@@ -20,7 +20,7 @@ class TrailingAmount extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           text,
-          style: AppTypography.money(Theme.of(context).textTheme.bodyLarge!)
+          style: AppTypography.money(AppTypography.rowAmount)
               .copyWith(color: color),
         ),
       ),

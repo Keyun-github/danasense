@@ -30,7 +30,7 @@ void main() {
     tester,
   ) async {
     await pumpThemed(tester, page());
-    expect(tester.widget<Text>(find.text('Riwayat')).style!.fontSize, 34);
+    expect(tester.widget<Text>(find.text('Riwayat')).style!.fontSize, 32);
     expect(find.byTooltip('Tambah'), findsOneWidget);
     expect(compact(), findsNothing);
   });

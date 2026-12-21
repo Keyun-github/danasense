@@ -72,31 +72,21 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/fonts/inter/LICENSE.txt
+    - assets/fonts/plus_jakarta_sans/OFL.txt
 
   fonts:
-    - family: Inter
+    - family: PlusJakartaSans
       fonts:
-        - asset: assets/fonts/inter/Inter-Regular.ttf
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/inter/Inter-Medium.ttf
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/inter/Inter-Bold.ttf
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Bold.ttf
           weight: 700
-    - family: InterDisplay
-      fonts:
-        - asset: assets/fonts/inter/InterDisplay-Light.ttf
-          weight: 300
-        - asset: assets/fonts/inter/InterDisplay-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/inter/InterDisplay-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/inter/InterDisplay-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/inter/InterDisplay-Bold.ttf
-          weight: 700
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -41,7 +41,7 @@ D1, D2, D6, D8 belum dijawab.
 - `app/lib/core/` — format rupiah, tanggal, pesan error Bahasa Indonesia (`errors.dart`), dan `ContentWidth` (batas lebar isi layar).
 - `app/lib/core/theme/` — tema terang/gelap dari token desain kaca (`AppColors`, `AppTypography`, `buildAppTheme`).
 - `app/lib/core/widgets/glass/` — komponen kaca bersama (permukaan kaca, latar gradasi, menu kaca, chip filter, judul besar).
-- `app/assets/fonts/inter/` — font Inter 4.1, lisensi SIL OFL 1.1.
+- `app/assets/fonts/plus_jakarta_sans/` — font Plus Jakarta Sans 2.7.1, lisensi SIL OFL 1.1.
 - `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions.
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint, dan aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`).
