@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../errors.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
+import 'glass/glass_surface.dart';
 
 /// Runs a write from a list screen and shows a SnackBar when it is rejected.
 Future<void> runOrExplain(
@@ -26,20 +29,52 @@ Future<bool> confirm(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Batal'),
+    builder: (context) {
+      final colors = AppColors.of(context);
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: GlassSurface(
+          level: GlassLevel.strong,
+          blur: true,
+          floating: true,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.sheetTitle.copyWith(color: colors.ink),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  style: AppTypography.body.copyWith(color: colors.ink2),
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Batal'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(action),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(action),
-        ),
-      ],
-    ),
+      );
+    },
   );
   return confirmed ?? false;
 }

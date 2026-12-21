@@ -170,7 +170,7 @@ class _MenuLayoutDelegate extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final maxWidth = math.max(0.0, math.min(320.0, constraints.maxWidth - 32));
-    final minWidth = math.min(math.max(anchor.width, 220.0), maxWidth);
+    final minWidth = math.min(math.max(anchor.width, 262.0), maxWidth);
     final width = contentWidth.clamp(minWidth, maxWidth);
     final maxHeight = math.max(
       0.0,
@@ -240,7 +240,7 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
       blur: true,
       floating: true,
       shape: const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.all(Radius.circular(26)),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
       ),
       child: Material(
         type: MaterialType.transparency,

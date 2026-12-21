@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../choice_field.dart';
-import '../glass/glass_menu.dart';
 import 'solid_surface.dart';
 
 /// A filter chip that opens a glass menu. Same contract as [ChoiceField]: a
@@ -28,21 +27,10 @@ class FilterMenuChip<T extends Object> extends StatelessWidget {
   final bool active;
 
   Future<void> _open(BuildContext context) async {
-    final box = context.findRenderObject()! as RenderBox;
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final picked = await showGlassMenu<T>(
+    final picked = await showChoiceMenu<T>(
       context,
-      anchor: anchor,
-      items: [
-        for (final choice in choices)
-          GlassMenuItem<T>(
-            value: choice.value,
-            label: choice.label,
-            trailing: choice.trailing,
-            depth: choice.depth,
-            selected: choice.value == value,
-          ),
-      ],
+      choices: choices,
+      value: value,
     );
     if (picked != null) onChanged(picked);
   }

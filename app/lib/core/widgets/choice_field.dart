@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
+import 'glass/glass_menu.dart';
+
 class Choice<T> {
   const Choice(this.value, this.label, {this.trailing, this.depth = 0});
 
@@ -15,9 +19,35 @@ class Choice<T> {
   final int depth;
 }
 
-/// A dropdown that always shows [value], also when the parent changes it. A
-/// value that is not among [choices] counts as nothing chosen. Without choices
-/// the field is disabled.
+/// Opens the glass menu below the widget of [context] with [choices], marking
+/// [value]. Resolves to the picked value, or null when dismissed.
+Future<T?> showChoiceMenu<T extends Object>(
+  BuildContext context, {
+  required List<Choice<T>> choices,
+  required T? value,
+}) {
+  final box = context.findRenderObject()! as RenderBox;
+  final anchor = box.localToGlobal(Offset.zero) & box.size;
+  return showGlassMenu<T>(
+    context,
+    anchor: anchor,
+    items: [
+      for (final choice in choices)
+        GlassMenuItem<T>(
+          value: choice.value,
+          label: choice.label,
+          trailing: choice.trailing,
+          depth: choice.depth,
+          selected: choice.value == value,
+        ),
+    ],
+  );
+}
+
+/// A picker that opens the glass menu. Shows [value]; a value that is not
+/// among [choices] counts as nothing chosen. Without choices the field is
+/// disabled. The row form (default) is a label with the chosen value at the
+/// right; the compact form is a small button for a toolbar.
 class ChoiceField<T extends Object> extends StatelessWidget {
   const ChoiceField({
     super.key,
@@ -25,76 +55,140 @@ class ChoiceField<T extends Object> extends StatelessWidget {
     required this.value,
     required this.choices,
     required this.onChanged,
+    this.compact = false,
+    this.leading,
   });
 
   final String label;
   final T? value;
   final List<Choice<T>> choices;
   final ValueChanged<T> onChanged;
+  final bool compact;
+  final Widget? leading;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showChoiceMenu<T>(
+      context,
+      choices: choices,
+      value: value,
+    );
+    if (picked != null) onChanged(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final known = choices.any((choice) => choice.value == value);
-    return InputDecorator(
-      isEmpty: !known,
-      decoration: InputDecoration(
-        labelText: label,
-        enabled: choices.isNotEmpty,
-        border: const OutlineInputBorder(),
+    final colors = AppColors.of(context);
+    final enabled = choices.isNotEmpty;
+    Choice<T>? chosen;
+    for (final choice in choices) {
+      if (choice.value == value) chosen = choice;
+    }
+
+    return Semantics(
+      button: true,
+      label: label,
+      value: chosen?.label,
+      enabled: enabled,
+      excludeSemantics: true,
+      onTap: enabled ? () => _open(context) : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => _open(context) : null,
+        child: compact
+            ? _compact(colors, chosen, enabled)
+            : _row(colors, chosen, enabled),
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: known ? value : null,
-          isExpanded: true,
-          isDense: true,
-          menuMaxHeight: 400,
-          // As in a text field, instead of the bolder default.
-          style: Theme.of(context).textTheme.bodyLarge,
-          selectedItemBuilder: (context) => [
-            for (final choice in choices) _ChoiceText(choice),
-          ],
-          items: [
-            for (final choice in choices)
-              DropdownMenuItem(
-                value: choice.value,
-                child: Padding(
-                  padding: EdgeInsets.only(left: 24.0 * choice.depth),
-                  child: _ChoiceText(choice),
+    );
+  }
+
+  Widget _row(AppColors colors, Choice<T>? chosen, bool enabled) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                style: AppTypography.formLabel.copyWith(
+                  color: enabled ? colors.ink : colors.ink2,
                 ),
               ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: chosen == null
+                  ? const SizedBox.shrink()
+                  : LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              chosen.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.formValue.copyWith(
+                                color: colors.ink2,
+                              ),
+                            ),
+                          ),
+                          if (chosen.trailing != null)
+                            // A very long amount shrinks, so part of the
+                            // label stays visible.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth * 0.7,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  chosen.trailing!,
+                                  maxLines: 1,
+                                  style: AppTypography.formValue.copyWith(
+                                    color: colors.ink2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+            ),
+            if (enabled) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
+            ],
           ],
-          onChanged: choices.isEmpty
-              ? null
-              : (value) {
-                  if (value != null) onChanged(value);
-                },
         ),
       ),
     );
   }
-}
 
-class _ChoiceText extends StatelessWidget {
-  const _ChoiceText(this.choice);
-
-  final Choice<Object> choice;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = Text(choice.label, overflow: TextOverflow.ellipsis);
-    if (choice.trailing == null) return label;
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
+  Widget _compact(AppColors colors, Choice<T>? chosen, bool enabled) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(child: label),
-          // A very long amount shrinks, so part of the label stays visible.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.7),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(choice.trailing!),
+          if (leading != null) ...[leading!, const SizedBox(width: 8)],
+          Flexible(
+            child: Text(
+              chosen?.label ?? label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.smallLabel.copyWith(color: colors.ink2),
             ),
           ),
+          if (enabled) ...[
+            const SizedBox(width: 4),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: colors.ink2,
+            ),
+          ],
         ],
       ),
     );

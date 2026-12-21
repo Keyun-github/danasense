@@ -170,7 +170,7 @@ void main() {
     await tester.pump();
     expect(
       tester.getRect(find.byKey(const ValueKey('glass-menu'))).width,
-      greaterThanOrEqualTo(220),
+      greaterThanOrEqualTo(262),
     );
     expect(
       tester
@@ -185,9 +185,17 @@ void main() {
     );
   });
 
-  testWidgets('short labels give the minimum width of 220', (tester) async {
+  testWidgets('short labels give the minimum width of 262', (tester) async {
     await open(tester, anchorAt: const Offset(200, 100));
-    expect(tester.getSize(find.byKey(const ValueKey('glass-menu'))).width, 220);
+    expect(tester.getSize(find.byKey(const ValueKey('glass-menu'))).width, 262);
+  });
+
+  testWidgets('labels use the menu item style', (tester) async {
+    await open(tester, anchorAt: const Offset(200, 100));
+    final style = tester.widget<Text>(find.text('Satu')).style!;
+    expect(style.fontSize, 16);
+    expect(style.fontWeight, FontWeight.w600);
+    expect(style.color, AppColors.of(tester.element(find.text('Satu'))).ink);
   });
 
   testWidgets('a longer label widens the panel, up to 320', (tester) async {
@@ -205,7 +213,7 @@ void main() {
     final width = tester
         .getSize(find.byKey(const ValueKey('glass-menu')))
         .width;
-    expect(width, greaterThan(220));
+    expect(width, greaterThan(262));
     expect(width, lessThanOrEqualTo(320));
   });
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_theme.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/transactions/domain/transaction_draft.dart';
@@ -46,6 +47,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildAppTheme(Brightness.light),
         home: Scaffold(
           body: SingleChildScrollView(
             child: TransactionForm(

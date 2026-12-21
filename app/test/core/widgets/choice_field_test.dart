@@ -1,0 +1,156 @@
+import 'package:danasense/core/widgets/choice_field.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/theme_harness.dart';
+
+void main() {
+  const choices = [
+    Choice('bca', 'BCA', trailing: ' · Rp1.250.000'),
+    Choice('go', 'GoPay'),
+  ];
+  final picked = <String>[];
+
+  setUp(picked.clear);
+
+  Future<void> pump(
+    WidgetTester tester, {
+    String? value = 'bca',
+    List<Choice<String>> list = choices,
+    bool compact = false,
+    Widget? leading,
+    Size size = const Size(400, 800),
+  }) => pumpThemed(
+    tester,
+    Align(
+      alignment: Alignment.topCenter,
+      child: ChoiceField<String>(
+        label: 'Dompet',
+        value: value,
+        choices: list,
+        onChanged: picked.add,
+        compact: compact,
+        leading: leading,
+      ),
+    ),
+    size: size,
+  );
+
+  testWidgets('row: label left, chosen value and trailing right, chevron', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Dompet'), findsOneWidget);
+    expect(find.text('BCA'), findsOneWidget);
+    expect(find.text(' · Rp1.250.000'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Dompet')).dx,
+      lessThan(tester.getTopLeft(find.text('BCA')).dx),
+    );
+    expect(
+      tester.getSize(find.byType(ChoiceField<String>)).height,
+      greaterThanOrEqualTo(52),
+    );
+  });
+
+  testWidgets('nothing chosen shows only the label and the chevron', (
+    tester,
+  ) async {
+    await pump(tester, value: null);
+    expect(find.text('BCA'), findsNothing);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+  });
+
+  testWidgets('a tap opens the glass menu at the current choice', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byType(ChoiceField<String>));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('glass-menu')), findsOneWidget);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.tap(find.text('GoPay').last);
+    await tester.pumpAndSettle();
+    expect(picked, ['go']);
+  });
+
+  testWidgets('dismissing keeps the value', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byType(ChoiceField<String>));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 790));
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    expect(find.byKey(const ValueKey('glass-menu')), findsNothing);
+  });
+
+  testWidgets('no choices: disabled, no chevron, no menu', (tester) async {
+    await pump(tester, list: const [], value: null);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    await tester.tap(find.byType(ChoiceField<String>));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('glass-menu')), findsNothing);
+  });
+
+  testWidgets('compact: leading, value, small chevron, 48 dp tall', (
+    tester,
+  ) async {
+    await pump(tester, compact: true, leading: const Icon(Icons.wallet));
+    expect(find.byIcon(Icons.wallet), findsOneWidget);
+    expect(find.text('BCA'), findsOneWidget);
+    expect(find.text('Dompet'), findsNothing);
+    final chevron = find.byIcon(Icons.keyboard_arrow_down_rounded);
+    expect(chevron, findsOneWidget);
+    expect(tester.widget<Icon>(chevron).size, 16);
+    expect(
+      tester.getSize(find.byType(ChoiceField<String>)).height,
+      greaterThanOrEqualTo(48),
+    );
+  });
+
+  testWidgets('compact with nothing chosen shows the label', (tester) async {
+    await pump(tester, compact: true, value: null);
+    expect(find.text('Dompet'), findsOneWidget);
+  });
+
+  testWidgets('announces label and value as a button', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    expect(
+      tester.getSemantics(find.byType(ChoiceField<String>)),
+      matchesSemantics(
+        label: 'Dompet',
+        value: 'BCA',
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('200% text on 360 dp: long value ellipsizes, trailing whole', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    await pump(
+      tester,
+      value: 'x',
+      size: const Size(360, 800),
+      list: const [
+        Choice(
+          'x',
+          'Dompet tabungan jangka panjang yang namanya sangat panjang',
+          trailing: ' · Rp1.250.000',
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text(' · Rp1.250.000'), findsOneWidget);
+    final trailing = tester.getRect(find.text(' · Rp1.250.000'));
+    expect(trailing.right, lessThanOrEqualTo(360));
+    expect(trailing.left, greaterThanOrEqualTo(0));
+  });
+}

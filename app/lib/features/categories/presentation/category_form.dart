@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors.dart';
+import '../../../core/widgets/choice_field.dart';
 import '../domain/category.dart';
 import 'category_style.dart';
 
@@ -141,27 +142,17 @@ class _CategoryFormState extends State<CategoryForm> {
           if (widget.canHaveParent)
             KeyedSubtree(
               key: const Key('category-parent'),
-              child: DropdownButtonFormField<String?>(
-                // A new type starts again without a parent.
-                key: ValueKey(_type),
-                initialValue: _parentKey,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Induk (opsional)',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  const DropdownMenuItem(child: Text('Tanpa induk')),
+              child: ChoiceField<String>(
+                label: 'Induk (opsional)',
+                // '' is "Tanpa induk"; a new type starts with it again.
+                value: _parentKey ?? '',
+                choices: [
+                  const Choice('', 'Tanpa induk'),
                   for (final option in widget.parentOptionsFor(_type))
-                    DropdownMenuItem(
-                      value: option.key,
-                      child: Text(
-                        option.label,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Choice(option.key, option.label),
                 ],
-                onChanged: (key) => setState(() => _parentKey = key),
+                onChanged: (key) =>
+                    setState(() => _parentKey = key.isEmpty ? null : key),
               ),
             )
           else
