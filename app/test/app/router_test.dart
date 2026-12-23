@@ -1,3 +1,4 @@
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/app/router.dart';
 import 'package:danasense/app/setup_status.dart';
 import 'package:danasense/core/errors.dart';
@@ -127,7 +128,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Dompet'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitleScaffold, 'Dompet'), findsOneWidget);
   });
 
   testWidgets('every tab limits its content width', (tester) async {

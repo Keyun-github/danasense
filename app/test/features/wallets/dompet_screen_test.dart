@@ -50,7 +50,8 @@ void main() {
     expect(find.text('Rp1.500.000'), findsOneWidget);
     expect(find.text('Rp50.000'), findsOneWidget);
     expect(find.byKey(const Key('primary-star-bca')), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('Dompet utama'), findsOneWidget);
 
     expect(find.text('Lama'), findsNothing);
     await tester.tap(find.text('Diarsipkan (1)'));
@@ -151,7 +152,7 @@ void main() {
 
   testWidgets('a new wallet is saved and listed', (tester) async {
     await openDompet(tester);
-    await tester.tap(find.text('Dompet baru'));
+    await tester.tap(find.byTooltip('Dompet baru'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Nama dompet'),
@@ -189,6 +190,109 @@ void main() {
     expect(find.text('GoPay Kel'), findsOneWidget);
   });
 
+  testWidgets('the total and the footnote', (tester) async {
+    await openDompet(tester);
+    expect(find.text('Total Rp1.550.000 di 2 dompet'), findsOneWidget);
+    expect(
+      find.text(
+        'Saldo dihitung dari saldo awal, lalu ditambah semua '
+        'transaksi sejak tanggal saldo awal.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the menu header shows the name and balance; Hapus is red', (
+    tester,
+  ) async {
+    await openDompet(tester);
+    await tester.tap(find.byKey(const Key('wallet-menu-gopay')));
+    await tester.pumpAndSettle();
+    expect(find.text('GoPay'), findsNWidgets(2));
+    expect(find.text('Rp50.000'), findsNWidgets(2));
+    expect(renderedColor(tester, 'Hapus'), AppColors.light.danger);
+  });
+
+  testWidgets('the ⋯ buttons are named for TalkBack', (tester) async {
+    await openDompet(tester);
+    final button = tester.widget<IconButton>(
+      find.byKey(const Key('wallet-menu-bca')),
+    );
+    expect(button.tooltip, 'Tampilkan menu');
+  });
+
+  testWidgets('TalkBack reads the row and its menu as two buttons', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await openDompet(tester);
+    final row = tester.getSemantics(find.text('GoPay'));
+    expect(row, isSemantics(isButton: true, hasTapAction: true));
+    expect(row.label, contains('Rp50.000'));
+    expect(row.label, isNot(contains('Tampilkan menu')));
+    final menu = tester.getSemantics(
+      find.byKey(const Key('wallet-menu-gopay')),
+    );
+    expect(menu.id, isNot(row.id));
+    semantics.dispose();
+  });
+
+  testWidgets('200% text and a 15-digit balance fit 360 dp', (tester) async {
+    useTextScale(tester, 2);
+    await pumpApp(
+      tester,
+      size: const Size(360, 800),
+      wallets: FakeWalletRepository(
+        initial: [
+          testWallet(id: 'bca', isPrimary: true, balance: 999999999999999),
+        ],
+      ),
+      categories: FakeCategoryRepository(initial: [testCategory()]),
+    );
+    await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('wallets-total')), findsOneWidget);
+    expect(find.text('Rp999.999.999.999.999'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('wallet-menu-bca')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the last wallet scrolls clear of the tab bar with a 48-dp inset',
+    (tester) async {
+      useBottomInset(tester, 48);
+      await pumpApp(
+        tester,
+        wallets: FakeWalletRepository(
+          initial: [
+            testWallet(isPrimary: true),
+            // Wallets sort by name, so 'Dompet 8' stays last.
+            for (var i = 2; i <= 8; i++)
+              testWallet(id: 'w$i', name: 'Dompet $i'),
+          ],
+        ),
+        categories: FakeCategoryRepository(initial: [testCategory()]),
+      );
+      await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, -3000),
+        3000,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Dompet 8')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.byKey(const ValueKey('glass-tab-bar'))).top,
+        ),
+      );
+    },
+  );
+
   testWidgets('works on a small phone with a huge balance', (tester) async {
     await pumpApp(
       tester,
@@ -207,7 +311,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
     await tester.pumpAndSettle();
     expect(find.text('Rp999.999.999.999.999'), findsOneWidget);
-    await tester.tap(find.text('Dompet baru'));
+    await tester.tap(find.byTooltip('Dompet baru'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -219,7 +323,7 @@ void main() {
     await openDompet(tester);
     tester.view.physicalSize = const Size(400, 400);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dompet baru'));
+    await tester.tap(find.byTooltip('Dompet baru'));
     await tester.pumpAndSettle();
     await tester.drag(
       find.byType(SingleChildScrollView),

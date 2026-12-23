@@ -1,3 +1,4 @@
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +46,7 @@ void main() {
   testWidgets('switching tabs changes the screen', (tester) async {
     await pumpApp(tester, wallets: someWallet(), categories: someCategory());
     await goTo(tester, 'Dompet');
-    expect(find.widgetWithText(AppBar, 'Dompet'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitleScaffold, 'Dompet'), findsOneWidget);
   });
 
   testWidgets('Kategori button and the last wallet stay above the bar', (
@@ -68,7 +69,11 @@ void main() {
       lessThanOrEqualTo(top),
     );
     await goTo(tester, 'Dompet');
-    await tester.fling(find.byType(ListView), const Offset(0, -3000), 3000);
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -3000),
+      3000,
+    );
     await tester.pumpAndSettle();
     expect(
       tester.getRect(find.text('Dompet 14')).bottom,

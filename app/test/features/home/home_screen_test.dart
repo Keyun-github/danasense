@@ -169,7 +169,7 @@ void main() {
     await tester.tap(find.text('Kelola'));
     await tester.pumpAndSettle();
     expect(find.text('Dompet'), findsWidgets);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byTooltip('Dompet baru'), findsOneWidget);
   });
 
   testWidgets('the last wallet stays above the tab bar with a 48-dp inset', (

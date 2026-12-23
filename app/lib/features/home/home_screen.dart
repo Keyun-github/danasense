@@ -13,12 +13,12 @@ import '../../core/widgets/feedback.dart';
 import '../../core/widgets/glass/large_title_scaffold.dart';
 import '../../core/widgets/solid/grouped_section.dart';
 import '../../core/widgets/solid/solid_surface.dart';
-import '../../core/widgets/trailing_amount.dart';
 import '../auth/data/auth_repository.dart';
 import '../auth/presentation/account_button.dart';
 import '../transactions/application/transactions.dart';
 import '../wallets/application/wallets_controller.dart';
 import '../wallets/domain/wallet.dart';
+import '../wallets/presentation/wallet_row.dart';
 import 'balance_hero.dart';
 
 /// "Beranda": balances, this month's spending, and the ways to record more.
@@ -76,7 +76,9 @@ class HomeScreen extends ConsumerWidget {
               GroupedSection(
                 margin: EdgeInsets.zero,
                 separatorIndent: 70,
-                children: [for (final wallet in wallets) _WalletRow(wallet)],
+                children: [
+                  for (final wallet in wallets) WalletRow(wallet: wallet),
+                ],
               ),
               const SizedBox(height: 24),
               Text(
@@ -88,93 +90,6 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-IconData _kindIcon(WalletKind kind) => switch (kind) {
-  WalletKind.bank => Icons.account_balance_outlined,
-  WalletKind.ewallet => Icons.account_balance_wallet_outlined,
-  WalletKind.cash => Icons.payments_outlined,
-  WalletKind.other => Icons.wallet_outlined,
-};
-
-class _WalletRow extends StatelessWidget {
-  const _WalletRow(this.wallet);
-
-  final Wallet wallet;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final caption = AppTypography.caption.copyWith(color: colors.ink2);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 68),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          spacing: 14,
-          children: [
-            SizedBox.square(
-              dimension: 40,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: colors.well,
-                  shape: const RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
-                ),
-                child: Icon(
-                  _kindIcon(wallet.kind),
-                  size: 20,
-                  color: colors.ink,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    wallet.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.rowTitle.copyWith(color: colors.ink),
-                  ),
-                  if (wallet.isPrimary)
-                    Row(
-                      spacing: 4,
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          key: Key('primary-star-${wallet.id}'),
-                          size: 14,
-                          color: colors.ink2,
-                        ),
-                        Flexible(
-                          child: Text(
-                            'Dompet utama',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: caption,
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Text(
-                      wallet.kind.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: caption,
-                    ),
-                ],
-              ),
-            ),
-            TrailingAmount(formatRupiah(wallet.balance), color: colors.ink),
-          ],
-        ),
-      ),
     );
   }
 }
