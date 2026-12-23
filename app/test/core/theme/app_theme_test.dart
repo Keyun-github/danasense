@@ -145,6 +145,23 @@ void main() {
     );
   });
 
+  test('a ticked checkbox uses selected and onSelected in both modes', () {
+    for (final (brightness, c) in [
+      (Brightness.light, AppColors.light),
+      (Brightness.dark, AppColors.dark),
+    ]) {
+      final box = buildAppTheme(brightness).checkboxTheme;
+      expect(box.fillColor!.resolve({WidgetState.selected}), c.selected);
+      expect(box.fillColor!.resolve({})!.a, 0);
+      expect(box.checkColor!.resolve({WidgetState.selected}), c.onSelected);
+      expect(box.side, BorderSide(color: c.ink2, width: 1.5));
+      expect(
+        box.shape,
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      );
+    }
+  });
+
   test('segmented button text uses the segment style', () {
     final style = buildAppTheme(Brightness.light)
         .segmentedButtonTheme

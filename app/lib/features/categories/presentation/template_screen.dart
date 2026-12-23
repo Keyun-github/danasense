@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/glass/large_title_scaffold.dart';
+import '../../../core/widgets/solid/round_icon_button.dart';
 import '../application/categories_controller.dart';
 import '../domain/category_selection.dart';
 import '../domain/category_templates.dart';
@@ -27,27 +30,42 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tambah dari template')),
-      body: _missing.nodes.isEmpty
-          ? const ContentWidth(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Semua kategori template sudah ada.',
-                  textAlign: TextAlign.center,
+    const title = 'Tambah dari template';
+    final back = RoundIconButton(
+      icon: Icons.arrow_back_rounded,
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onPressed: () =>
+          context.canPop() ? context.pop() : context.go(Routes.kategori),
+    );
+    if (_missing.nodes.isEmpty) {
+      return LargeTitleScaffold(
+        title: title,
+        leading: back,
+        namesRoute: true,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(20),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                'Semua kategori template sudah ada.',
+                style: AppTypography.body.copyWith(
+                  color: AppColors.of(context).ink2,
                 ),
               ),
-            )
-          : CategoryPicker(
-              initial: _missing,
-              existing: _existing,
-              submitLabel: 'Tambah',
-              canSubmit: (selection) => selection.hasChecked,
-              onSaved: () => context.canPop()
-                  ? context.pop()
-                  : context.go(Routes.kategori),
             ),
+          ),
+        ],
+      );
+    }
+    return CategoryPicker(
+      title: title,
+      leading: back,
+      initial: _missing,
+      existing: _existing,
+      submitLabel: 'Tambah',
+      canSubmit: (selection) => selection.hasChecked,
+      onSaved: () =>
+          context.canPop() ? context.pop() : context.go(Routes.kategori),
     );
   }
 }

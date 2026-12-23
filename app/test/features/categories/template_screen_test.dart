@@ -11,6 +11,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   late FakeCategoryRepository categories;
@@ -35,7 +36,8 @@ void main() {
   Finder row(String key) => find.byKey(Key('select-$key'));
 
   Future<void> tick(WidgetTester tester, String key) async {
-    await tester.ensureVisible(row(key));
+    // Mid-screen: at the top, the collapsed title bar covers the row.
+    await Scrollable.ensureVisible(tester.element(row(key)), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(row(key));
     await tester.pumpAndSettle();
@@ -97,6 +99,21 @@ void main() {
     expect(find.text('Pesan uji'), findsOneWidget);
     expect(isTicked(tester, 'tpl:expense:Kesehatan'), isTrue);
     expect(tester.widget<FilledButton>(add).onPressed, isNotNull);
+  });
+
+  testWidgets('the back button returns to Kategori', (tester) async {
+    await openTemplates(tester, [testCategory()]);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(LargeTitleScaffold, 'Kategori'), findsOneWidget);
+    expect(add, findsNothing);
+    expect(categories.calls, isEmpty);
+  });
+
+  testWidgets('Tambah stays above a 48-dp system bar', (tester) async {
+    useBottomInset(tester, 48);
+    await openTemplates(tester, [testCategory()]);
+    expect(tester.getRect(add).bottom, lessThanOrEqualTo(800 - 48));
   });
 
   testWidgets('says so when every template exists', (tester) async {

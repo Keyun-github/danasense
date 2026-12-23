@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/widgets/content_width.dart';
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/categories/presentation/category_selection_list.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   const makan = 'tpl:expense:Makan & Minum';
@@ -34,7 +36,8 @@ void main() {
   Finder row(String key) => find.byKey(Key('select-$key'));
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder);
+    // Mid-screen: at the top, the collapsed title bar covers the target.
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
@@ -177,7 +180,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(message), findsOneWidget);
-    expect(find.text('Pilih kategori'), findsOneWidget);
+    // Scrolled, the title shows twice (large and compact): match the page.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is LargeTitleScaffold && w.title == 'Pilih kategori',
+      ),
+      findsOneWidget,
+    );
     expect(isTicked(tester, jajan), isTrue);
     expect(canContinue(tester), isTrue);
   });
@@ -217,6 +226,24 @@ void main() {
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.text('Masuk dengan Google'), findsOneWidget);
+  });
+
+  testWidgets('Lanjut stays above a 48-dp system bar', (tester) async {
+    useBottomInset(tester, 48);
+    await start(tester);
+    expect(tester.getRect(next).bottom, lessThanOrEqualTo(800 - 48));
+  });
+
+  testWidgets('200% on a 360-dp phone: the step lays out and scrolls', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    await start(tester, size: const Size(360, 800));
+    expect(tester.takeException(), isNull);
+    await tapVisible(tester, row(jajan));
+    expect(isTicked(tester, jajan), isTrue);
+    expect(canContinue(tester), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a wide screen keeps the list narrow', (tester) async {

@@ -206,6 +206,16 @@ ThemeData buildAppTheme(Brightness brightness) {
       collapsedIconColor: c.ink2,
     ),
     listTileTheme: ListTileThemeData(iconColor: c.ink2),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? c.selected
+            : const Color(0x00000000),
+      ),
+      checkColor: WidgetStatePropertyAll(c.onSelected),
+      side: BorderSide(color: c.ink2, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.ink2,
       circularTrackColor: const Color(0x00000000),

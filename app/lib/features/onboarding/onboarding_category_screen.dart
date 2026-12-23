@@ -12,21 +12,17 @@ class OnboardingCategoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pilih kategori'),
-        actions: const [SignOutButton()],
-      ),
-      body: CategoryPicker(
-        initial: CategorySelection.fromTemplates(kCategoryTemplates),
-        submitLabel: 'Lanjut',
-        canSubmit: (selection) => selection.hasCheckedExpense,
-        blockedHint: 'Pilih minimal satu kategori pengeluaran.',
-        intro:
-            'Centang kategori yang kamu pakai, atau buat sendiri. '
-            'Minimal satu kategori pengeluaran.',
-        allowCustom: true,
-      ),
+    return CategoryPicker(
+      title: 'Pilih kategori',
+      actions: const [SignOutButton()],
+      initial: CategorySelection.fromTemplates(kCategoryTemplates),
+      submitLabel: 'Lanjut',
+      canSubmit: (selection) => selection.hasCheckedExpense,
+      blockedHint: 'Pilih minimal satu kategori pengeluaran.',
+      intro:
+          'Centang kategori yang kamu pakai, atau buat sendiri. '
+          'Minimal satu kategori pengeluaran.',
+      allowCustom: true,
     );
   }
 }
