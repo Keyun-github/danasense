@@ -158,3 +158,16 @@ Deno.test("extractWithGemini: bad responses are output errors", async () => {
   const error = await assertRejects(() => extractWithGemini(baseReq(noSteps)), ExtractError);
   assertEquals(error.kind, "output");
 });
+
+Deno.test("extractWithGemini: passes maxRetryWaitMs on", async () => {
+  let calls = 0;
+  const fetchFn = (() => {
+    calls++;
+    return Promise.resolve(new Response("busy", { status: 429, headers: { "retry-after": "20" } }));
+  }) as typeof fetch;
+  await assertRejects(
+    () => extractWithGemini({ ...baseReq(fetchFn), maxRetryWaitMs: 10_000 }),
+    ExtractError,
+  );
+  assertEquals(calls, 1);
+});

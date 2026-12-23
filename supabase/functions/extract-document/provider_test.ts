@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import {
   ExtractError,
   httpError,
@@ -6,6 +6,7 @@ import {
   parseJsonOutput,
   parseModelSpec,
   retryAfterMs,
+  withRetries,
 } from "./provider.ts";
 import {
   GEMINI_PER_DAY_BODY,
@@ -85,4 +86,30 @@ Deno.test("parseJsonOutput", () => {
   assertEquals(parseJsonOutput('{"a":1}'), { a: 1 });
   const error = assertThrows(() => parseJsonOutput("hello"), ExtractError, "not valid JSON");
   assertEquals(error.kind, "output");
+});
+
+/** Fails with a 429 asking for `waitMs`, then succeeds. */
+function busyOnce(waitMs: number) {
+  const seen = { calls: 0, waits: [] as number[] };
+  const attempt = () =>
+    ++seen.calls === 1
+      ? Promise.reject(new ExtractError("busy", "http", 429, waitMs))
+      : Promise.resolve("ok");
+  const sleep = (ms: number) => {
+    seen.waits.push(ms);
+    return Promise.resolve();
+  };
+  return { seen, attempt, sleep };
+}
+
+Deno.test("withRetries: a wait longer than the limit is not started", async () => {
+  const { seen, attempt, sleep } = busyOnce(19_500);
+  const error = await assertRejects(() => withRetries(attempt, 1, sleep, 10_000), ExtractError);
+  assertEquals([seen.calls, seen.waits, error.status], [1, [], 429]);
+});
+
+Deno.test("withRetries: a wait within the limit is used", async () => {
+  const { seen, attempt, sleep } = busyOnce(3_000);
+  assertEquals(await withRetries(attempt, 1, sleep, 10_000), "ok");
+  assertEquals([seen.calls, seen.waits], [2, [3_000]]);
 });

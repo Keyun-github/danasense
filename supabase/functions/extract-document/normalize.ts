@@ -14,13 +14,23 @@ import {
 
 /** Minutes east of UTC for Asia/Jakarta (WIB, no DST). */
 const JAKARTA_OFFSET_MIN = 7 * 60;
+/** Outside these years a date was misread. The app's date picker starts at 2000 too. */
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2099;
+/** 15 digits: exact as a number, and fits the database's bigint. */
+const MAX_AMOUNT = 999_999_999_999_999;
 
 /**
  * Parses an Indonesian money value to integer rupiah.
  * "25.000" -> 25000, "25.000,00" -> 25000, "Rp 1.250.000" -> 1250000.
- * Returns null when the value cannot be read.
+ * Returns null when the value cannot be read or has more than 15 digits.
  */
 export function parseRupiah(value: unknown): number | null {
+  const amount = readRupiah(value);
+  return amount === null || Math.abs(amount) > MAX_AMOUNT ? null : amount;
+}
+
+function readRupiah(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? Math.round(value) : null;
   }
@@ -119,6 +129,7 @@ export function normalizeDateTime(value: unknown): string | null {
     return null;
   }
 
+  if (y < MIN_YEAR || y > MAX_YEAR) return null;
   if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
   if (h > 23 || mi > 59 || sec > 59) return null;
 

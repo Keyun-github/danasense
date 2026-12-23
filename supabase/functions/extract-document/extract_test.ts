@@ -41,6 +41,7 @@ Deno.test("extractDocument routes by provider", async () => {
   assertEquals(seen[1].body.reasoning_effort, "none");
 });
 
-Deno.test("DEFAULT_EXTRACT_MODEL is a valid Gemini spec", () => {
-  assertEquals(parseModelSpec(DEFAULT_EXTRACT_MODEL).provider, "gemini");
+Deno.test("DEFAULT_EXTRACT_MODEL is Groq Qwen in instruct mode", () => {
+  const { provider, model, level } = parseModelSpec(DEFAULT_EXTRACT_MODEL);
+  assertEquals([provider, model, level], ["groq", "qwen/qwen3.8-27b", "none"]);
 });

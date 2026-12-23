@@ -149,3 +149,18 @@ Deno.test("normalizeDraft: BCA transfer fields and format aliases", () => {
   const other = normalizeDraft({ doc_type: "bca_transfer", transfer: { bca_format: "Livin" } });
   assertEquals(other.transfer.bca_format, null);
 });
+
+Deno.test("normalizeDateTime: a year no receipt can have is unreadable", () => {
+  for (const year of ["0202", "1901", "1999", "2100", "9999"]) {
+    assertEquals(normalizeDateTime(`${year}-06-12T12:00:00`), null, year);
+  }
+  assertEquals(normalizeDateTime("2000-01-01T00:00:00"), "2000-01-01T00:00:00+07:00");
+  assertEquals(normalizeDateTime("2099-12-31T23:59:59"), "2099-12-31T23:59:59+07:00");
+});
+
+Deno.test("parseRupiah: more than 15 digits is unreadable", () => {
+  assertEquals(parseRupiah(999_999_999_999_999), 999_999_999_999_999);
+  for (const value of [1e15, -1e15, 1e24, "1000000000000000", "1.000.000.000.000.000"]) {
+    assertEquals(parseRupiah(value), null, String(value));
+  }
+});

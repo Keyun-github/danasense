@@ -120,7 +120,8 @@ export function httpError(
   body: string,
   retryAfterHeader: string | null,
 ): ExtractError {
-  // Error bodies from these APIs do not echo the request, so they are safe to surface.
+  // For the person running tools/eval only. Never log it: Groq's failed_generation holds what
+  // was read from the receipt.
   const detail = body.slice(0, 500);
   const wait = retryAfterMs(retryAfterHeader, body);
   const message = `${provider} HTTP ${status}: ${detail}`;
@@ -149,6 +150,8 @@ export interface BaseRequest {
   timeoutMs?: number;
   /** Retries on 429 / 5xx / network errors. */
   maxRetries?: number;
+  /** Longest wait before a retry. When the API asks for more, the error is thrown at once. */
+  maxRetryWaitMs?: number;
   /** Injected in tests to skip backoff waits. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -161,11 +164,16 @@ export interface ProviderRequest extends BaseRequest {
 
 export const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Runs `attempt`, retrying retryable errors with exponential backoff (or the API's wait). */
+/**
+ * Runs `attempt`, retrying retryable errors with exponential backoff (or the API's wait).
+ * With `maxWaitMs`, an API that asks for a longer wait is not retried: trying again sooner
+ * would fail in the same way.
+ */
 export async function withRetries<T>(
   attempt: () => Promise<T>,
   maxRetries: number,
   sleep: (ms: number) => Promise<void>,
+  maxWaitMs?: number,
 ): Promise<T> {
   let lastError: ExtractError | null = null;
   for (let n = 0; n <= maxRetries; n++) {
@@ -180,6 +188,7 @@ export async function withRetries<T>(
         ? e
         : new ExtractError(`Network error: ${(e as Error).message}`, "network");
       if (!lastError.retryable) throw lastError;
+      if (maxWaitMs !== undefined && (lastError.retryAfterMs ?? 0) > maxWaitMs) throw lastError;
     }
   }
   throw lastError!;

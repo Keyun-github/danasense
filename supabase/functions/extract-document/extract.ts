@@ -6,8 +6,8 @@ import { extractWithGemini } from "./gemini.ts";
 import { extractWithGroq } from "./groq.ts";
 import type { BaseRequest, ExtractResponse, ModelSpec, Provider } from "./provider.ts";
 
-/** Used when EXTRACT_MODEL is not set. Free tier, Flash-Lite class. */
-export const DEFAULT_EXTRACT_MODEL = "gemini-3.5-flash-lite:minimal";
+/** Used when EXTRACT_MODEL is not set. Free tier; chosen by the user on 2026-12-23. */
+export const DEFAULT_EXTRACT_MODEL = "groq/qwen/qwen3.8-27b:none";
 
 /** Environment variable holding each provider's API key. */
 export const API_KEY_ENV: Record<Provider, string> = {

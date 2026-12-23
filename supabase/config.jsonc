@@ -465,6 +465,13 @@
     // },
   },
 
+  "functions": {
+    "extract-document": {
+      // Only signed-in users; the function checks the session again itself.
+      "verify_jwt": true
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

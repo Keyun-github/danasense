@@ -122,6 +122,20 @@ default dan tidak melatih model dengan data API.
 Panggilan API yang gagal dihitung salah untuk semua field. Jalankan ulang eval setiap kali
 `prompt.ts`, `schema.ts`, atau model berubah.
 
+## 5. Akurasi dari pemakaian nyata
+
+Setiap struk yang disimpan lewat aplikasi menyimpan hasil baca AI (`extractions.raw_json`) dan hasil
+setelah kamu koreksi (`extractions.final_json`). Keduanya dibandingkan dengan metrik yang sama:
+
+1. Ekspor `id, raw_json, warnings, final_json` dari baris `status = 'saved'` dan
+   `doc_type = 'receipt'` ke `tools/eval/out/scans.json` (sebuah daftar JSON). Isinya data pribadi;
+   folder `out/` sudah di-`.gitignore`.
+2. Jalankan `deno task score-scans`.
+3. Hapus filenya setelah angkanya dicatat.
+
+Struk yang disimpan dengan "Pakai total" tetap dinilai totalnya. Barangnya tidak dinilai, karena
+harga yang benar belum diketahui: ID-nya ditampilkan supaya diperiksa manual.
+
 ## Tes
 
 ```bash

@@ -78,6 +78,7 @@ export function extractWithGroq(req: ProviderRequest): Promise<ExtractResponse> 
     () => attemptOnce(fetchFn, req, body),
     req.maxRetries ?? 2,
     req.sleep ?? defaultSleep,
+    req.maxRetryWaitMs,
   );
 }
 

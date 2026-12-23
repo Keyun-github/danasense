@@ -136,3 +136,16 @@ Deno.test("extractWithGroq: truncated or empty output is an output error", async
   );
   assertEquals(notJson.kind, "output");
 });
+
+Deno.test("extractWithGroq: passes maxRetryWaitMs on", async () => {
+  let calls = 0;
+  const fetchFn = (() => {
+    calls++;
+    return Promise.resolve(new Response("busy", { status: 429, headers: { "retry-after": "20" } }));
+  }) as typeof fetch;
+  await assertRejects(
+    () => extractWithGroq({ ...baseReq(fetchFn), maxRetryWaitMs: 10_000 }),
+    ExtractError,
+  );
+  assertEquals(calls, 1);
+});
