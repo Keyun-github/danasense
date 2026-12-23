@@ -46,6 +46,40 @@ void main() {
     expect(log, ['income']);
   });
 
+  testWidgets('labels stay on one line at 200% text on a 360-dp phone', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    useTextScale(tester, 2);
+    await pumpThemed(
+      tester,
+      size: const Size(360, 800),
+      Center(
+        child: PillSegmented<String>(
+          segments: const [
+            ButtonSegment(value: 'expense', label: Text('Pengeluaran')),
+            ButtonSegment(value: 'income', label: Text('Pemasukan')),
+          ],
+          selected: 'expense',
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // The track is sized for one line too, not for the wrapped text.
+    expect(
+      tester.getSize(find.byKey(const ValueKey('pill-track'))).height,
+      lessThan(72),
+    );
+    for (final label in ['Pengeluaran', 'Pemasukan']) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      final oneLine = paragraph.getMinIntrinsicHeight(double.infinity);
+      expect(paragraph.size.height, lessThan(oneLine * 1.5), reason: label);
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+    semantics.dispose();
+  });
+
   group('the selected pill (spec §6.5: track 48, pill 40, full radius)', () {
     const values = ['a', 'b', 'c'];
 

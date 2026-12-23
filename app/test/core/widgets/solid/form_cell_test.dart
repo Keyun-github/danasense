@@ -49,4 +49,24 @@ void main() {
       AppColors.light.firmBorder,
     );
   });
+
+  testWidgets('cellFieldDecoration shows its error text', (tester) async {
+    await pumpThemed(
+      tester,
+      FormCell(
+        children: [
+          TextField(
+            maxLength: 40,
+            decoration: cellFieldDecoration(
+              labelText: 'Nama',
+              errorText: 'Nama wajib diisi',
+              counterText: '',
+            ),
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Nama wajib diisi'), findsOneWidget);
+    expect(find.text('0/40'), findsNothing);
+  });
 }

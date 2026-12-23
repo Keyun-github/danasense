@@ -1,6 +1,7 @@
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/theme/app_typography.dart';
+import 'package:danasense/core/widgets/glass/sheet_page.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -179,7 +180,7 @@ void main() {
     await openDompet(tester);
     await tester.tap(find.text('GoPay'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Ubah dompet'), findsOneWidget);
+    expect(find.widgetWithText(SheetPage, 'Ubah dompet'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Nama dompet'),
@@ -318,7 +319,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Simpan on the wallet form scrolls clear of the system bar', (
+  testWidgets('the last wallet field scrolls clear of a 48-dp system bar', (
     tester,
   ) async {
     useBottomInset(tester, 48);
@@ -328,12 +329,30 @@ void main() {
     await tester.tap(find.byTooltip('Dompet baru'));
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byType(SingleChildScrollView),
+      find.descendant(
+        of: find.byType(SheetPage),
+        matching: find.byType(SingleChildScrollView),
+      ),
       const Offset(0, -2000),
     );
     await tester.pumpAndSettle();
-    final submit = find.widgetWithText(FilledButton, 'Simpan');
-    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(400 - 48));
+    expect(
+      tester.getRect(find.byKey(const Key('opening-date'))).bottom,
+      lessThanOrEqualTo(400 - 48),
+    );
+  });
+
+  testWidgets('Batal closes the wallet sheet without saving', (tester) async {
+    await openDompet(tester);
+    await tester.tap(find.byTooltip('Dompet baru'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SheetPage, 'Dompet baru'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SheetPage), findsNothing);
+    expect(find.byKey(const Key('wallets-total')), findsOneWidget);
+    expect(wallets.calls, isEmpty);
   });
 
   // The default test font is 1 em per glyph, far wider than the app font, so

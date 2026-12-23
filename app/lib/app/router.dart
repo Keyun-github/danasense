@@ -123,12 +123,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       // come before the `:id` ones.
       GoRoute(
         path: Routes.dompetBaru,
-        builder: (context, state) => const WalletFormScreen(),
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: const WalletFormScreen(),
+        ),
       ),
       GoRoute(
         path: '${Routes.dompet}/:id',
-        builder: (context, state) =>
-            WalletFormScreen(walletId: state.pathParameters['id']),
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: WalletFormScreen(walletId: state.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: Routes.kategoriBaru,

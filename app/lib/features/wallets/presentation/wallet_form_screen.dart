@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/glass/sheet_page.dart';
 import '../application/wallets_controller.dart';
 import '../domain/wallet.dart';
 import 'wallet_form.dart';
@@ -32,29 +32,18 @@ class WalletFormScreen extends ConsumerWidget {
       context.canPop() ? context.pop() : context.go(Routes.dompet);
     }
 
-    return Scaffold(
-      appBar: AppBar(title: Text(id == null ? 'Dompet baru' : 'Ubah dompet')),
-      body: ContentWidth(
-        child: id != null && wallet == null
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Dompet tidak ditemukan.',
-                  textAlign: TextAlign.center,
-                ),
-              )
-            : SingleChildScrollView(
-                // Edge to edge: keep Simpan clear of the system navigation bar.
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                child: WalletForm(
-                  initial: wallet,
-                  submitLabel: 'Simpan',
-                  onSubmit: save,
-                ),
-              ),
-      ),
-    );
+    final title = id == null ? 'Dompet baru' : 'Ubah dompet';
+    if (id != null && wallet == null) {
+      return SheetPage(
+        title: title,
+        onSave: null,
+        body: const Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Dompet tidak ditemukan.', textAlign: TextAlign.center),
+        ),
+      );
+    }
+
+    return WalletForm(sheetTitle: title, initial: wallet, onSubmit: save);
   }
 }

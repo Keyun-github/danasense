@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:danasense/core/dates.dart';
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_theme.dart';
+import 'package:danasense/core/widgets/glass/sheet_page.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:danasense/features/wallets/presentation/wallet_form.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('id_ID'));
@@ -24,6 +27,7 @@ void main() {
     DateTime? picked,
   }) => tester.pumpWidget(
     MaterialApp(
+      theme: buildAppTheme(Brightness.light),
       home: Scaffold(
         body: SingleChildScrollView(
           child: WalletForm(
@@ -37,6 +41,30 @@ void main() {
       ),
     ),
   );
+
+  /// The form as its route shows it: a sheet page.
+  Future<void> pumpSheet(
+    WidgetTester tester, {
+    String sheetTitle = 'Dompet baru',
+    Wallet? initial,
+    Future<void> Function(WalletDraft)? onSubmit,
+    Size size = const Size(400, 800),
+  }) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: WalletForm(
+          sheetTitle: sheetTitle,
+          initial: initial,
+          onSubmit: onSubmit ?? (_) async {},
+          now: () => now,
+        ),
+      ),
+    );
+  }
 
   bool enabled(WidgetTester tester) =>
       tester.widget<FilledButton>(submit).onPressed != null;
@@ -162,5 +190,69 @@ void main() {
 
     expect(find.text('Pesan uji'), findsOneWidget);
     expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('sheet mode: Simpan sits in the header and follows the form', (
+    tester,
+  ) async {
+    await pumpSheet(tester);
+    expect(find.widgetWithText(SheetPage, 'Dompet baru'), findsOneWidget);
+    expect(tester.getTopLeft(submit).dy, lessThan(tester.getTopLeft(name).dy));
+    expect(enabled(tester), isFalse);
+
+    await tester.enterText(name, 'BCA');
+    await tester.pump();
+    expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('sheet mode: a failed save shows why above the first cell', (
+    tester,
+  ) async {
+    await pumpSheet(
+      tester,
+      onSubmit: (_) async => throw const AppFailure('Pesan uji'),
+    );
+    await tester.enterText(name, 'BCA');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    final error = find.byKey(const Key('wallet-form-error'));
+    expect(tester.getTopLeft(error).dy, lessThan(tester.getTopLeft(name).dy));
+    expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('the kind and the header fit 360 dp at 200% text', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    WalletDraft? saved;
+    await pumpSheet(
+      tester,
+      sheetTitle: 'Ubah dompet',
+      initial: testWallet(),
+      onSubmit: (draft) async => saved = draft,
+      size: const Size(360, 800),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Tunai'));
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(saved!.kind, WalletKind.cash);
+  });
+
+  testWidgets('the keyboard keeps the balance field in view and Simpan on '
+      'screen', (tester) async {
+    await pumpSheet(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final balance = find.widgetWithText(TextField, 'Saldo saat ini');
+    await tester.tap(balance);
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(balance).bottom, lessThanOrEqualTo(800 - 300));
+    expect(tester.getRect(submit).top, greaterThanOrEqualTo(0));
   });
 }

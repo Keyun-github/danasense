@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_typography.dart';
 
 /// A [SegmentedButton] inside a stadium track, with the selected segment shown
 /// as a pill sliding in the track (spec §6.5: track 48, pill 40, full radius).
@@ -23,11 +24,24 @@ class PillSegmented<T extends Object> extends StatelessWidget {
   static const _inset = 4.0;
   static const _transparent = Color(0x00000000);
 
+  /// A label shrinks to fit its segment rather than wrap inside a word. The
+  /// fixed height is one line: [SegmentedButton] sizes itself from intrinsic
+  /// heights, which would still count the wrapped text.
+  static Widget? _oneLine(Widget? label, TextScaler scaler) {
+    if (label == null) return null;
+    final style = AppTypography.segment;
+    return SizedBox(
+      height: scaler.scale(style.fontSize!) * style.height!,
+      child: FittedBox(fit: BoxFit.scaleDown, child: label),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     final count = segments.length;
     final index = segments.indexWhere((segment) => segment.value == selected);
     // Align's x runs from -1 (first slot) to 1 (last slot); directional, so
@@ -80,7 +94,16 @@ class PillSegmented<T extends Object> extends StatelessWidget {
                 width: double.infinity,
                 child: SegmentedButton<T>(
                   showSelectedIcon: false,
-                  segments: segments,
+                  segments: [
+                    for (final segment in segments)
+                      ButtonSegment(
+                        value: segment.value,
+                        icon: segment.icon,
+                        tooltip: segment.tooltip,
+                        enabled: segment.enabled,
+                        label: _oneLine(segment.label, textScaler),
+                      ),
+                  ],
                   selected: {selected},
                   onSelectionChanged: (set) => onChanged(set.first),
                   style: const ButtonStyle(
