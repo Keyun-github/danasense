@@ -1,8 +1,10 @@
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/core/theme/app_typography.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
@@ -332,5 +334,52 @@ void main() {
     await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, 'Simpan');
     expect(tester.getRect(submit).bottom, lessThanOrEqualTo(400 - 48));
+  });
+
+  // The default test font is 1 em per glyph, far wider than the app font, so
+  // these measure with the real one. A loaded font stays loaded, so the group
+  // comes last.
+  group('with the app font at 360 dp', () {
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final loader = FontLoader(AppTypography.family);
+      for (final weight in [
+        'Regular',
+        'Medium',
+        'SemiBold',
+        'Bold',
+        'ExtraBold',
+      ]) {
+        loader.addFont(
+          rootBundle.load(
+            'assets/fonts/plus_jakarta_sans/PlusJakartaSans-$weight.ttf',
+          ),
+        );
+      }
+      await loader.load();
+    });
+
+    testWidgets('"Dompet utama" and the name are not cut off', (tester) async {
+      await pumpApp(
+        tester,
+        size: const Size(360, 800),
+        wallets: FakeWalletRepository(
+          initial: [testWallet(isPrimary: true, balance: 1500000)],
+        ),
+        categories: FakeCategoryRepository(initial: [testCategory()]),
+      );
+      await tester.tap(find.byKey(const ValueKey('tab-Dompet')));
+      await tester.pumpAndSettle();
+
+      RenderParagraph paragraph(String text) =>
+          tester.renderObject<RenderParagraph>(find.text(text));
+      expect(paragraph('BCA').didExceedMaxLines, isFalse);
+      expect(paragraph('Dompet utama').didExceedMaxLines, isFalse);
+
+      // The star stays beside the caption's first line.
+      final star = tester.getRect(find.byKey(const Key('primary-star-w1')));
+      final caption = tester.getRect(find.text('Dompet utama'));
+      expect(star.center.dy, closeTo(caption.top + 17 / 2, 1));
+    });
   });
 }

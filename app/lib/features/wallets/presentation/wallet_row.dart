@@ -59,24 +59,30 @@ class WalletRow extends StatelessWidget {
                 children: [
                   Text(
                     wallet.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.rowTitle.copyWith(color: colors.ink),
                   ),
                   if (wallet.isPrimary)
                     Row(
+                      // The star stays on the first line if the text wraps.
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 4,
                       children: [
-                        Icon(
-                          Icons.star_rounded,
-                          key: Key('primary-star-${wallet.id}'),
-                          size: 14,
-                          color: colors.ink2,
+                        SizedBox(
+                          height: MediaQuery.textScalerOf(context)
+                              .scale(caption.fontSize! * caption.height!),
+                          child: Icon(
+                            Icons.star_rounded,
+                            key: Key('primary-star-${wallet.id}'),
+                            size: 14,
+                            color: colors.ink2,
+                          ),
                         ),
                         Flexible(
                           child: Text(
                             'Dompet utama',
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: caption,
                           ),
@@ -86,7 +92,7 @@ class WalletRow extends StatelessWidget {
                   else
                     Text(
                       wallet.kind.label,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: caption,
                     ),
