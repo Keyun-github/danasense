@@ -172,8 +172,8 @@ ThemeData buildAppTheme(Brightness brightness) {
         ),
       ),
     ),
-    // A theme cannot blur: the popup menus and dialogs are plain cards until
-    // Task 4 (glass confirm dialog) and Part 2 (menus).
+    // A theme cannot blur: dialogs are plain cards until the glass confirm
+    // dialog lands. No screen uses PopupMenuButton any more.
     popupMenuTheme: PopupMenuThemeData(
       color: c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

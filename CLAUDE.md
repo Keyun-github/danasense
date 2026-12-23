@@ -39,9 +39,9 @@ D1, D2, D6, D8 belum dijawab.
 
 - `app/` — Flutter (Dart 3). Material diimpor dari `package:material_ui/material_ui.dart` (Flutter 3.50+).
 - `app/lib/core/` — format rupiah, tanggal, pesan error Bahasa Indonesia (`errors.dart`), dan `ContentWidth` (batas lebar isi layar).
-- `app/lib/core/theme/` — tema terang/gelap dari token desain kaca (`AppColors`, `AppTypography`, `buildAppTheme`).
-- `app/lib/core/widgets/glass/` — komponen kaca (menu bawah, menu, lembar, bar judul).
-- `app/lib/core/widgets/solid/` — komponen padat (kartu, tombol bulat, chip, segmented).
+- `app/lib/core/theme/` — tema terang/gelap dari token desain v3 (`AppColors`, `AppTypography`, `buildAppTheme`).
+- `app/lib/core/widgets/glass/` — komponen kaca: permukaan kaca, menu kaca, halaman bergaya lembar, kepala judul besar. Menu bawah ada di `app/lib/app/floating_tab_bar.dart`.
+- `app/lib/core/widgets/solid/` — komponen padat: permukaan padat, kotak daftar, baris "Diarsipkan", tombol bulat, chip filter, segmented, sel form.
 - `app/assets/fonts/plus_jakarta_sans/` — Plus Jakarta Sans 2.7.1 (Tokotype), lisensi SIL OFL 1.1.
 - `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions.
 - `supabase/migrations/` — skema Postgres + RLS.
