@@ -28,6 +28,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.income,
     required this.expense,
     required this.danger,
+    required this.warning,
+    required this.warningFill,
     required this.tabBar,
     required this.tabBarBorder,
     required this.tabIcon,
@@ -73,6 +75,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color income;
   final Color expense;
   final Color danger;
+
+  /// Text and icon of something to check, on [warningFill] or on a sheet.
+  final Color warning;
+  final Color warningFill;
   final Color tabBar;
   final Color tabBarBorder;
   final Color tabIcon;
@@ -120,6 +126,8 @@ class AppColors extends ThemeExtension<AppColors> {
     income: Color(0xFF17803D),
     expense: Color(0xFFC4001A),
     danger: Color(0xFFC4001A),
+    warning: Color(0xFF805300),
+    warningFill: Color(0xFFFFF3D1),
     tabBar: Color.fromRGBO(22, 22, 24, 0.80),
     tabBarBorder: Color.fromRGBO(255, 255, 255, 0.12),
     tabIcon: Color.fromRGBO(255, 255, 255, 0.80),
@@ -164,6 +172,8 @@ class AppColors extends ThemeExtension<AppColors> {
     income: Color(0xFF5AD67D),
     expense: Color(0xFFFF6961),
     danger: Color(0xFFFF6961),
+    warning: Color(0xFFFFD466),
+    warningFill: Color(0xFF453A16),
     tabBar: Color.fromRGBO(44, 44, 46, 0.80),
     tabBarBorder: Color.fromRGBO(255, 255, 255, 0.12),
     tabIcon: Color.fromRGBO(255, 255, 255, 0.76),
@@ -211,6 +221,8 @@ class AppColors extends ThemeExtension<AppColors> {
     income,
     expense,
     danger,
+    warning,
+    warningFill,
     tabBar,
     tabBarBorder,
     tabIcon,
@@ -256,6 +268,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? income,
     Color? expense,
     Color? danger,
+    Color? warning,
+    Color? warningFill,
     Color? tabBar,
     Color? tabBarBorder,
     Color? tabIcon,
@@ -299,6 +313,8 @@ class AppColors extends ThemeExtension<AppColors> {
       income: income ?? this.income,
       expense: expense ?? this.expense,
       danger: danger ?? this.danger,
+      warning: warning ?? this.warning,
+      warningFill: warningFill ?? this.warningFill,
       tabBar: tabBar ?? this.tabBar,
       tabBarBorder: tabBarBorder ?? this.tabBarBorder,
       tabIcon: tabIcon ?? this.tabIcon,

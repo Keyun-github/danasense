@@ -41,6 +41,17 @@ const _copy = {
 };
 
 void main() {
+  test('a login that cannot be refreshed: no internet, or expired', () {
+    expect(
+      AppFailure.from(AuthRetryableFetchException(message: 'x')).message,
+      _network,
+    );
+    expect(
+      AppFailure.from(const AuthException('Refresh token not found')).message,
+      'Sesi berakhir. Keluar lalu masuk lagi.',
+    );
+  });
+
   for (final MapEntry(key: code, value: message) in _copy.entries) {
     test('$code has its Indonesian message', () {
       final failure = AppFailure.from(

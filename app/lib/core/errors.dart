@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _networkMessage = 'Tidak ada koneksi internet. Coba lagi.';
 const _defaultMessage = 'Terjadi kesalahan. Coba lagi.';
+const _expiredMessage = 'Sesi berakhir. Keluar lalu masuk lagi.';
 const _invalidMessage = 'Isian tidak valid. Periksa lalu coba lagi.';
 
 /// Indonesian copy per database error code. `DSxxx` codes are raised by the
@@ -52,7 +53,10 @@ class AppFailure implements Exception {
     ),
     http.ClientException() ||
     SocketException() ||
-    TimeoutException() => const AppFailure(_networkMessage),
+    TimeoutException() ||
+    // The login had to be refreshed first, and that request did not get out.
+    AuthRetryableFetchException() => const AppFailure(_networkMessage),
+    AuthException() => const AppFailure(_expiredMessage),
     _ => const AppFailure(_defaultMessage),
   };
 

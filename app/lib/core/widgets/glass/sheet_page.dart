@@ -41,7 +41,8 @@ Route<T> sheetRoute<T>({required bool reduceMotion, required Widget child}) =>
 
 /// A form page drawn as a sheet (spec §7 item 9): it slides up over the
 /// dimmed canvas, with ✕ ("Batal"), the title, [actions] and the [saveLabel]
-/// button in its header and [body] scrolling below. No blur: nothing moves behind it.
+/// button in its header, [body] scrolling below and [bottomBar] fixed under it.
+/// No blur: nothing moves behind it.
 class SheetPage extends StatelessWidget {
   const SheetPage({
     super.key,
@@ -50,6 +51,7 @@ class SheetPage extends StatelessWidget {
     this.saveLabel = 'Simpan',
     this.actions = const [],
     required this.body,
+    this.bottomBar,
   });
 
   final String title;
@@ -57,12 +59,15 @@ class SheetPage extends StatelessWidget {
   /// Null disables the header button.
   final VoidCallback? onSave;
 
-  /// The header button's text.
-  final String saveLabel;
+  /// The header button's text; null leaves the button out.
+  final String? saveLabel;
 
   /// Shown before the header button.
   final List<Widget> actions;
   final Widget body;
+
+  /// Always visible, above the keyboard.
+  final Widget? bottomBar;
 
   static final _slide = Tween<Offset>(
     begin: const Offset(0, 1),
@@ -105,10 +110,26 @@ class SheetPage extends StatelessWidget {
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + padding.bottom),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                24 + (bottomBar == null ? padding.bottom : 0),
+              ),
               child: body,
             ),
           ),
+          if (bottomBar case final bar?) ...[
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: highContrast ? colors.firmBorder : colors.separator,
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + padding.bottom),
+              child: bar,
+            ),
+          ],
         ],
       ),
     );
@@ -152,7 +173,7 @@ class _SheetHeader extends StatelessWidget {
 
   final String title;
   final VoidCallback? onSave;
-  final String saveLabel;
+  final String? saveLabel;
   final List<Widget> actions;
 
   @override
@@ -187,14 +208,15 @@ class _SheetHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ...actions,
-              FilledButton(
-                onPressed: onSave,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  textStyle: AppTypography.smallButton,
+              if (saveLabel case final label?)
+                FilledButton(
+                  onPressed: onSave,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    textStyle: AppTypography.smallButton,
+                  ),
+                  child: Text(label),
                 ),
-                child: Text(saveLabel),
-              ),
             ],
           ),
         ),

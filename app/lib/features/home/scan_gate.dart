@@ -32,12 +32,7 @@ class ScanGate extends StatelessWidget {
         Icons.lock_outline,
         () => context.go(Routes.kategori),
       ),
-      _ => (
-        Icons.document_scanner,
-        () => ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Segera hadir'))),
-      ),
+      _ => (Icons.document_scanner, () => context.push(Routes.scan)),
     };
     return FilledButton.icon(
       onPressed: onPressed,

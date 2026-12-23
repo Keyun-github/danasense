@@ -40,7 +40,7 @@ Jangan implementasikan bagian terkait sebelum user menjawab. Kolom "Saran" hanya
 
 | No | Pertanyaan | Pilihan | Saran | Mempengaruhi |
 | --- | --- | --- | --- | --- |
-| D1 | Pajak, service charge, diskon pada struk yang di-split | (a) dibagi proporsional ke item; (b) jadi baris sendiri dengan kategori pilihan user | (a) | Fase 4 – layar periksa |
+| D1 | Pajak, service charge, diskon pada struk yang di-split | (a) dibagi proporsional ke item; (b) jadi baris sendiri dengan kategori pilihan user | **Dijawab 2026-12-23: (a)** | Fase 4 – layar periksa |
 | D2 | Kategori biaya admin transfer | (a) user pilih tiap kali; (b) kategori tetap di pengaturan | (b) | Fase 5 |
 | D3 | Gate scan juga wajib minimal 1 dompet? | Ya / Tidak | Ya | Fase 3 – onboarding |
 | D4 | Metode login | Email+password / Google Sign-In / keduanya | Google Sign-In | Fase 1 |
@@ -74,7 +74,7 @@ Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ke
 - Postgres dengan migrasi di `supabase/migrations/`
 - RLS di **semua** tabel
 - Edge Function TypeScript/Deno: `supabase/functions/extract-document/`
-- Secrets: `GEMINI_API_KEY`, `GROQ_API_KEY`, `EXTRACT_MODEL` (format `[provider/]model[:level]`, default `gemini-3.5-flash-lite:minimal`, harus bisa diganti tanpa ubah kode). (diubah 2026-12-18; sebelumnya `GEMINI_MODEL`)
+- Secrets: `GEMINI_API_KEY`, `GROQ_API_KEY`, `EXTRACT_MODEL` (format `[provider/]model[:level]`, default `groq/qwen/qwen3.8-27b:none` mulai Fase 4, harus bisa diganti tanpa ubah kode). (diubah 2026-12-18, sebelumnya `GEMINI_MODEL`; default diubah 2026-12-23, sebelumnya `gemini-3.5-flash-lite:minimal`)
 
 **AI**
 
@@ -281,6 +281,14 @@ Diterapkan di `supabase/migrations/20261219122653_phase3_manual_recording.sql`; 
 | `22023` | Argumen RPC salah bentuk (field hilang, transfer tanpa tujuan, `p_lines` bukan array) |
 | `P0002` | Transaksi/dompet target RPC tidak ada untuk pemanggil |
 
+### Aturan Fase 4 (ditambahkan 2026-12-23)
+
+Diterapkan di `supabase/migrations/20261223071937_receipt_scan.sql`.
+
+- `extractions.raw_json` berisi draf yang dikirim ke aplikasi (setelah normalisasi). Kolom baru `extractions.final_json jsonb` berisi isi layar Periksa saat disimpan (harga tercetak yang sudah dikoreksi, pajak, diskon, `accepted_difference`). Perbandingan keduanya menghasilkan akurasi AI (`deno task score-scans`).
+- `save_receipt_transaction(p_id, p_extraction_id, p_wallet_id, p_occurred_at, p_lines, p_merchant_or_party, p_note, p_final) returns uuid` — mencatat pengeluaran (`source = 'receipt'`) dan menandai extraction `saved`, keduanya atau tidak sama sekali. Memanggil ulang dengan `p_id` yang sama memperbarui transaksi itu. Extraction yang tidak ada atau milik user lain: `P0002`. Jumlah baris yang tidak sama dengan `p_final.total` (yang dibayar user): `DS301`. Satu struk hanya satu transaksi: struk yang sudah dicatat dengan ID lain, atau `p_id` milik transaksi lain, ditolak dengan `23505`.
+- Baris struk hanya menyimpan nama, kategori, dan jumlah yang sudah termasuk pajak/diskon; `qty` dan `unit_price` tetap kosong. `reference_no` struk tidak disimpan di transaksi, karena dua toko bisa memakai nomor yang sama.
+
 ## 7. Alur pengguna
 
 ### A. Onboarding + gate kategori
@@ -295,12 +303,12 @@ Diterapkan di `supabase/migrations/20261219122653_phase3_manual_recording.sql`; 
 ### B. Scan struk (split per item)
 
 1. Ambil foto (document scanner dengan auto-crop) atau pilih dari galeri.
-2. Kompres: sisi terpanjang ±1600 px, JPEG kualitas ±80.
+2. Kompres: sisi terpanjang ±1600 px, tetapi sisi pendek minimal 800 px supaya struk panjang tetap terbaca (2026-12-23); JPEG kualitas ±80.
 3. Kirim ke Edge Function `extract-document` (base64 atau multipart) dengan `doc_type_hint` = `auto | receipt | bca_transfer | qris_payment`.
 4. Terima draf + peringatan.
-5. **Layar periksa**: semua field bisa diedit; field dengan confidence < 0,8 disorot kuning; total yang tidak cocok disorot merah dan memblokir tombol Simpan.
+5. **Layar periksa**: semua field bisa diedit; field dengan confidence < 0,8 disorot kuning; total yang tidak cocok disorot merah dan memblokir tombol Simpan sampai user memperbaiki angkanya atau memilih "Pakai total ini" (selisih dibagi ke tiap item). (diubah 2026-12-23)
 6. Penetapan kategori: multi-select item → "Set kategori"; juga "Semua item ke kategori X". Setiap item **wajib** punya kategori.
-7. Pajak/service/diskon: sesuai jawaban D1.
+7. Pajak/service/diskon dibagi proporsional ke tiap item saat disimpan; jumlah baris tepat sama dengan total (D1, 2026-12-23).
 8. Pilih dompet sumber → Simpan (RPC atomik).
 
 ### C. Bukti transfer BCA
@@ -341,8 +349,8 @@ Header `Authorization: Bearer <access token user>`.
 **Langkah**
 
 1. Verifikasi JWT; ambil `user_id`.
-2. Rate limit sederhana (mis. 30 panggilan/hari/user, hitung dari tabel `extractions`).
-3. Cek `has_active_expense_category()`; jika false → `403 { "error": "NO_CATEGORY" }`.
+2. Cek `has_active_wallet()` dan `has_active_expense_category()`; jika false → `403 { "code": "NO_WALLET" }` atau `NO_CATEGORY`. (diubah 2026-12-23)
+3. Batas 30 pembacaan berhasil per user per hari (WIB), dihitung dari tabel `extractions` → `429 DAILY_LIMIT`. (diubah 2026-12-23)
 4. Panggil model sesuai `EXTRACT_MODEL` (Gemini atau Groq): gambar + prompt + JSON schema, `temperature: 0`. (diubah 2026-12-18)
 5. Normalisasi (`normalize.ts`):
    - Angka format Indonesia: `"25.000"` → 25000, `"25.000,00"` → 25000, `"Rp 1.250.000"` → 1250000.
@@ -350,7 +358,20 @@ Header `Authorization: Bearer <access token user>`.
 6. Validasi (`validate.ts`) → daftar `warnings`.
 7. Simpan ke `extractions` (raw_json + warnings, **tanpa gambar**).
 8. Kembalikan `{ extraction_id, draft, warnings }`.
-9. Jangan pernah me-log isi gambar atau base64.
+9. Jangan pernah me-log isi gambar atau base64. Log hanya berisi kode hasil, durasi, jumlah token, dan kode penyebab. (diubah 2026-12-23)
+
+**Batas dan kode galat** (ditambahkan 2026-12-23): gambar JPEG/PNG/WebP maksimal 4 MB; AI diberi 20 detik per percobaan, 1 percobaan ulang, jeda maksimal 10 detik; aplikasi menunggu maksimal 60 detik. Galat dijawab `{ "code": "..." }`:
+
+| HTTP | Kode |
+| --- | --- |
+| 400 | `BAD_REQUEST` |
+| 401 | `UNAUTHORIZED` |
+| 403 | `NO_WALLET`, `NO_CATEGORY` |
+| 413 | `IMAGE_TOO_LARGE` |
+| 429 | `DAILY_LIMIT` |
+| 500 | `INTERNAL` |
+| 502 | `AI_FAILED` |
+| 503 | `AI_BUSY`, `AI_QUOTA` |
 
 **Skema keluaran model (target)**
 
@@ -399,7 +420,7 @@ Header `Authorization: Bearer <access token user>`.
 
 | Cek | Aturan | Jika gagal |
 | --- | --- | --- |
-| Total struk | Σ item − diskon + pajak + service + pembulatan = total (toleransi Rp100) | `TOTAL_MISMATCH` (blokir simpan sampai diperbaiki) |
+| Total struk | Σ item − diskon + pajak + service + pembulatan = total (toleransi Rp100) | `TOTAL_MISMATCH` (blokir simpan sampai diperbaiki, atau user memilih "Pakai total ini"; diubah 2026-12-23) |
 | Item | qty × unit_price = amount (toleransi Rp1 per unit qty, minimal Rp1, karena `unit_price` dibulatkan ke rupiah; diubah 2026-12-19) | `ITEM_MISMATCH` per item |
 | Tanggal | tidak di masa depan, tidak > 1 tahun lalu | `DATE_SUSPICIOUS` |
 | Duplikat | `reference_no` sudah ada, atau merchant + total sama dalam ±5 menit | `POSSIBLE_DUPLICATE` |
@@ -453,10 +474,11 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - **Selesai jika**: semua jenis transaksi bisa dicatat, saldo dompet benar, kategori pengeluaran terakhir tidak bisa dihapus, scan terkunci tanpa kategori.
 
 ### Fase 4 — Scan struk
-- [ ] Tanya D1.
-- [ ] Deploy Edge Function `extract-document`.
-- [ ] Layar Scan (document scanner + galeri + kompresi).
-- [ ] Layar Periksa dengan split per item, sorotan peringatan, blokir simpan saat `TOTAL_MISMATCH`.
+- [x] Tanya D1. (2026-12-23)
+- [x] Deploy Edge Function `extract-document`.
+- [x] Layar Scan (document scanner + galeri + kompresi).
+- [x] Layar Periksa dengan split per item, sorotan peringatan, blokir simpan saat `TOTAL_MISMATCH` kecuali user memilih "Pakai total ini".
+- [ ] Ukur D7 dari 10 struk asli itu: hasil AI sebelum dikoreksi dibanding hasil koreksi user.
 - **Selesai jika**: 10 struk baru (di luar dataset uji) tercatat dengan benar.
 
 ### Fase 5 — Bukti BCA & QRIS

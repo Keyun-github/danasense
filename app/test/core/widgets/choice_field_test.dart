@@ -2,6 +2,7 @@ import 'package:danasense/core/widgets/choice_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/real_font.dart';
 import '../../helpers/theme_harness.dart';
 
 void main() {
@@ -168,5 +169,28 @@ void main() {
     final trailing = tester.getRect(find.text(' · Rp1.250.000'));
     expect(trailing.right, lessThanOrEqualTo(360));
     expect(trailing.left, greaterThanOrEqualTo(0));
+  });
+
+  group('with the app font', () {
+    setUpAll(loadAppFont);
+
+    testWidgets('200% text on 360 dp: the value moves under the label before '
+        'its trailing shrinks', (tester) async {
+      useTextScale(tester, 2);
+      await pump(tester, size: const Size(360, 800));
+      final trailing = find.text(' · Rp1.250.000');
+      expect(
+        tester.getRect(trailing).top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Dompet')).bottom),
+      );
+      expect(
+        tester.getRect(trailing).height,
+        greaterThan(tester.getSize(trailing).height * 0.8),
+      );
+      expect(tester.getSize(find.text('BCA')).width, greaterThan(40));
+      await tester.tap(trailing);
+      await tester.pumpAndSettle();
+      expect(find.text('GoPay'), findsOneWidget);
+    });
   });
 }

@@ -21,6 +21,7 @@ class DateTimeField extends StatelessWidget {
     required this.onChanged,
     this.helperText,
     this.errorText,
+    this.onClosed,
     this.pick,
   });
 
@@ -35,12 +36,17 @@ class DateTimeField extends StatelessWidget {
   final String? helperText;
   final String? errorText;
 
+  /// Called after the pickers close, whether a time was picked or not.
+  final VoidCallback? onClosed;
+
   /// Replaces the pickers in tests.
   final DateTimePicker? pick;
 
   Future<void> _pick(BuildContext context) async {
     final picked = await (pick ?? _pickDateThenTime)(context, value.toLocal());
-    if (picked != null && context.mounted) onChanged(truncateToMinute(picked));
+    if (!context.mounted) return;
+    if (picked != null) onChanged(truncateToMinute(picked));
+    onClosed?.call();
   }
 
   Future<DateTime?> _pickDateThenTime(

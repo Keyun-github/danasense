@@ -77,12 +77,15 @@ class TransactionActions {
     await _reloadTransactions();
   }
 
-  Future<void> _write(
-    Future<void> Function(TransactionRepository) write,
-  ) async {
+  Future<void> _write(Future<void> Function(TransactionRepository) write) =>
+      runAndReload(() => write(_ref.read(transactionRepositoryProvider)));
+
+  /// Runs [write], also one of another feature that adds a transaction, then
+  /// reloads what is shown.
+  Future<void> runAndReload(Future<void> Function() write) async {
     // A rejected write reloads nothing: without internet that would replace the
     // form, and everything typed in it, with the "Gagal memuat data" screen.
-    await write(_ref.read(transactionRepositoryProvider));
+    await write();
     _ref.invalidate(walletsProvider);
     await Future.wait([
       _settled(_ref.read(walletsProvider.future)),
@@ -101,8 +104,8 @@ class TransactionActions {
     ]);
   }
 
-  /// Waits without failing: the write is saved, and a failed reload stays in
-  /// its provider for the screen to show.
+  /// Waits without failing, and not for long: the write is saved, and a failed
+  /// or slow reload stays in its provider for the screen to show.
   Future<void> _settled(Future<Object?> future) =>
-      future.then((_) {}, onError: (_) {});
+      future.timeout(const Duration(seconds: 10)).then((_) {}, onError: (_) {});
 }

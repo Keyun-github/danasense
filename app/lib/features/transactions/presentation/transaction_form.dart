@@ -14,11 +14,11 @@ import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
 import '../../../core/widgets/solid/pill_segmented.dart';
 import '../../categories/domain/category.dart';
-import '../../categories/presentation/category_style.dart';
 import '../../wallets/domain/wallet.dart';
 import '../domain/transaction.dart';
 import '../domain/transaction_draft.dart';
 import '../domain/transaction_options.dart';
+import 'form_parts.dart';
 import 'line_editor.dart';
 
 /// Records or edits a transaction, as a sheet page with "Simpan" in its header
@@ -158,33 +158,8 @@ class _TransactionFormState extends State<TransactionForm> {
     }
   }
 
-  List<Choice<String>> _walletChoices({String? keepId, String? exceptId}) => [
-    for (final wallet in walletOptions(
-      widget.wallets,
-      keepId: keepId,
-      exceptId: exceptId,
-    ))
-      Choice(
-        wallet.id,
-        wallet.archived ? '${wallet.name} (diarsipkan)' : wallet.name,
-        trailing: ' · ${formatRupiah(wallet.balance)}',
-      ),
-  ];
-
-  List<Choice<String>> _categoryChoices(CategoryType type) => [
-    for (final row in categoryOptions(
-      widget.categories,
-      type,
-      keepIds: _keptCategoryIds,
-    ))
-      Choice(
-        row.category.id,
-        row.category.archived
-            ? '${row.category.name} (diarsipkan)'
-            : row.category.name,
-        depth: row.depth,
-      ),
-  ];
+  Category? _category(String? id) =>
+      widget.categories.where((category) => category.id == id).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +201,8 @@ class _TransactionFormState extends State<TransactionForm> {
                   ? _transferFields()
                   : [_walletField('Dompet'), _dateField()],
             ),
-            ..._balanceNotice(draft, colors),
+            // Directly under the date and wallet cell: it is about them.
+            BalanceNotice(walletsNotAffected(draft, widget.wallets)),
             if (categoryType != null) ..._lineFields(categoryType, colors),
             const SizedBox(height: 24),
             FormCell(
@@ -235,7 +211,7 @@ class _TransactionFormState extends State<TransactionForm> {
                   controller: _note,
                   maxLength: 200,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: _cellText('Catatan (opsional)'),
+                  decoration: cellTextDecoration('Catatan (opsional)'),
                 ),
               ],
             ),
@@ -244,12 +220,6 @@ class _TransactionFormState extends State<TransactionForm> {
       ),
     );
   }
-
-  /// A labelled text field that fills a form cell row.
-  InputDecoration _cellText(String label) => cellFieldDecoration(
-    labelText: label,
-    contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-  ).copyWith(counterText: '');
 
   /// The amount to be recorded, and right under it the messages that explain
   /// a disabled "Simpan" (spec §7 item 9).
@@ -302,7 +272,7 @@ class _TransactionFormState extends State<TransactionForm> {
     key: const Key('tx-wallet'),
     label: label,
     value: _walletId,
-    choices: _walletChoices(keepId: widget.initial?.walletId),
+    choices: walletChoices(widget.wallets, keepId: widget.initial?.walletId),
     onChanged: (id) => setState(() {
       _walletId = id;
       if (_toWalletId == id) _toWalletId = null;
@@ -323,7 +293,8 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   List<Widget> _transferFields() {
-    final destinations = _walletChoices(
+    final destinations = walletChoices(
+      widget.wallets,
       keepId: widget.initial?.toWalletId,
       exceptId: _walletId,
     );
@@ -360,7 +331,11 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   List<Widget> _lineFields(CategoryType type, AppColors colors) {
-    final choices = _categoryChoices(type);
+    final choices = categoryChoices(
+      widget.categories,
+      type,
+      keepIds: _keptCategoryIds,
+    );
     return [
       const SizedBox(height: 16),
       FormCell(
@@ -369,7 +344,7 @@ class _TransactionFormState extends State<TransactionForm> {
             controller: _merchant,
             maxLength: 80,
             textCapitalization: TextCapitalization.words,
-            decoration: _cellText(
+            decoration: cellTextDecoration(
               type == CategoryType.expense
                   ? 'Toko / penerima (opsional)'
                   : 'Dari siapa (opsional)',
@@ -402,7 +377,7 @@ class _TransactionFormState extends State<TransactionForm> {
               index: index,
               type: type,
               categories: choices,
-              iconFor: (id) => _categoryIcon(id, colors),
+              iconFor: (id) => CategoryDot(_category(id)),
               onChanged: _refresh,
               onRemove: _lines.length > 1 ? () => _removeLine(line) : null,
             ),
@@ -422,56 +397,6 @@ class _TransactionFormState extends State<TransactionForm> {
         child: Text(
           'Total dihitung dari jumlah semua baris.',
           style: AppTypography.caption.copyWith(color: colors.ink2),
-        ),
-      ),
-    ];
-  }
-
-  /// A 24-dp circle with the category's glyph on its colour, as in Riwayat.
-  Widget _categoryIcon(String? id, AppColors colors) {
-    final category = widget.categories
-        .where((category) => category.id == id)
-        .firstOrNull;
-    final (:glyph, :fill) = category == null
-        ? (glyph: colors.ink2, fill: colors.well)
-        : categoryTint(category.color, colors, Theme.of(context).brightness);
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: Icon(
-        category == null
-            ? Icons.category_outlined
-            : categoryIcon(category.icon),
-        size: 14,
-        color: glyph,
-      ),
-    );
-  }
-
-  /// Directly under the date and wallet cell, because it is about them.
-  List<Widget> _balanceNotice(TransactionDraft draft, AppColors colors) {
-    final names = walletsNotAffected(
-      draft,
-      widget.wallets,
-    ).map((wallet) => wallet.name).join(' dan ');
-    if (names.isEmpty) return const [];
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
-          children: [
-            Icon(Icons.info_outline_rounded, size: 16, color: colors.ink2),
-            Expanded(
-              child: Text(
-                'Waktu ini sebelum saldo awal $names. Transaksi tetap dicatat, '
-                'tetapi saldo $names tidak berubah.',
-                style: AppTypography.caption.copyWith(color: colors.ink2),
-              ),
-            ),
-          ],
         ),
       ),
     ];

@@ -12,6 +12,7 @@ import '../features/categories/presentation/template_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_category_screen.dart';
 import '../features/onboarding/onboarding_wallet_screen.dart';
+import '../features/scan/presentation/scan_screen.dart';
 import '../features/transactions/presentation/riwayat_screen.dart';
 import '../features/transactions/presentation/transaction_form_screen.dart';
 import '../features/wallets/presentation/dompet_screen.dart';
@@ -33,6 +34,7 @@ abstract final class Routes {
   static const kategoriBaru = '/kategori/baru';
   static const kategoriTemplate = '/kategori/template';
   static const transaksiBaru = '/transaksi/baru';
+  static const scan = '/scan';
 
   static String dompetUbah(String id) => '$dompet/$id';
   static String kategoriUbah(String id) => '$kategori/$id';
@@ -64,6 +66,10 @@ String? appRedirect({
   return gates.contains(location) ? Routes.home : null;
 }
 
+/// After a failed load the old value may be outdated, so it is unknown.
+SetupStatus? _known(AsyncValue<SetupStatus> setup) =>
+    setup.hasError ? null : setup.value;
+
 class _RouterRefresh extends ChangeNotifier {
   void notify() => notifyListeners();
 }
@@ -72,17 +78,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref
     ..listen(currentUserIdProvider, (_, _) => refresh.notify())
-    ..listen(setupStatusProvider, (_, _) => refresh.notify());
+    // Only when it can change the redirect. A refresh puts the present screens
+    // back, so one after every write could bring back a form that is closing.
+    ..listen(setupStatusProvider.select(_known), (_, _) => refresh.notify());
 
   final router = GoRouter(
     initialLocation: Routes.home,
     refreshListenable: refresh,
     redirect: (context, state) {
-      final setup = ref.read(setupStatusProvider);
       return appRedirect(
         userId: ref.read(currentUserIdProvider),
-        // After a failed load the old value may be outdated, so it is unknown.
-        setup: setup.hasError ? null : setup.value,
+        setup: _known(ref.read(setupStatusProvider)),
         location: state.matchedLocation,
       );
     },
@@ -158,6 +164,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           reduceMotion: MediaQuery.disableAnimationsOf(context),
           child: CategoryFormScreen(categoryId: state.pathParameters['id']),
+        ),
+      ),
+      GoRoute(
+        path: Routes.scan,
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: const ScanScreen(),
         ),
       ),
       GoRoute(

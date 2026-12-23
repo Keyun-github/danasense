@@ -35,27 +35,6 @@ class WalletRow extends StatelessWidget {
   static const _primaryLabel = 'Dompet utama';
   static TextStyle get _nameStyle => AppTypography.rowTitle;
 
-  /// The width of the widest word of [text], as a [Text] in [style] draws it.
-  static double _widestWord(
-    BuildContext context,
-    String text,
-    TextStyle style,
-  ) {
-    var drawn = DefaultTextStyle.of(context).style.merge(style);
-    if (MediaQuery.boldTextOf(context)) {
-      drawn = drawn.merge(const TextStyle(fontWeight: FontWeight.bold));
-    }
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: drawn),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final width = painter.minIntrinsicWidth;
-    painter.dispose();
-    return width;
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -79,10 +58,10 @@ class WalletRow extends StatelessWidget {
             final captionWidth = wallet.isPrimary
                 ? _starSize +
                       _starGap +
-                      _widestWord(context, _primaryLabel, caption)
-                : _widestWord(context, wallet.kind.label, caption);
+                      widestWord(context, _primaryLabel, caption)
+                : widestWord(context, wallet.kind.label, caption);
             final stacked =
-                column < _widestWord(context, wallet.name, _nameStyle) ||
+                column < widestWord(context, wallet.name, _nameStyle) ||
                 column < captionWidth;
             return Row(
               spacing: _gap,

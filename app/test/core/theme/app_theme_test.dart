@@ -21,6 +21,9 @@ void main() {
     expect(seg.resolve({WidgetState.selected}), c.selected);
     expect(seg.resolve({}), c.segmentTrack);
     expect(theme.floatingActionButtonTheme.backgroundColor, c.selected);
+    // The border alone cannot be seen on a sheet.
+    final outlined = theme.outlinedButtonTheme.style!.backgroundColor!;
+    expect(outlined.resolve({}), c.sheetCell);
   }
 
   test('light tokens', () {
@@ -53,6 +56,23 @@ void main() {
       expect(contrast(c.expense, c.card), greaterThanOrEqualTo(4.5));
       expect(contrast(c.income, c.card), greaterThanOrEqualTo(4.5));
     }
+  });
+
+  test('a warning reads at 4.5:1 on its fill and on a sheet', () {
+    for (final c in [AppColors.light, AppColors.dark]) {
+      final sheet = Color.alphaBlend(c.sheet, c.canvas);
+      for (final behind in [c.warningFill, sheet, c.sheetCell]) {
+        expect(contrast(c.warning, behind), greaterThanOrEqualTo(4.5));
+      }
+    }
+    expect(AppColors.light.warning, const Color(0xFF805300));
+    expect(AppColors.light.warningFill, const Color(0xFFFFF3D1));
+    expect(AppColors.dark.warning, const Color(0xFFFFD466));
+    expect(AppColors.dark.warningFill, const Color(0xFF453A16));
+    expect(
+      AppColors.light.copyWith(warning: AppColors.dark.warning),
+      isNot(AppColors.light),
+    );
   });
 
   test('type scale follows the spec', () {

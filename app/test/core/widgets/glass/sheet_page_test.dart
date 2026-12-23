@@ -20,6 +20,8 @@ void main() {
     String title = 'Tambah transaksi',
     VoidCallback? onSave,
     List<Widget> actions = const [],
+    String? saveLabel = 'Simpan',
+    Widget? bottomBar,
     Widget body = const Text('Isi lembar'),
     Size size = const Size(400, 800),
     bool settle = true,
@@ -42,7 +44,9 @@ void main() {
             child: SheetPage(
               title: title,
               onSave: onSave,
+              saveLabel: saveLabel,
               actions: actions,
+              bottomBar: bottomBar,
               body: body,
             ),
           ),
@@ -98,6 +102,56 @@ void main() {
       isSemantics(label: 'Tambah transaksi', isHeader: true, namesRoute: true),
     );
     semantics.dispose();
+  });
+
+  testWidgets('without a save label there is no header button', (tester) async {
+    await open(tester, saveLabel: null);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('Tambah transaksi'), findsOneWidget);
+  });
+
+  group('bottom bar', () {
+    const bar = SizedBox(
+      key: Key('bar'),
+      height: 48,
+      child: Text('Pilih kategori'),
+    );
+    final long = Column(
+      children: [
+        for (var i = 1; i <= 40; i++)
+          SizedBox(height: 48, child: Text('Baris $i')),
+      ],
+    );
+
+    testWidgets('stays in place while the body scrolls to its end', (
+      tester,
+    ) async {
+      useBottomInset(tester, 24);
+      await open(tester, body: long, bottomBar: bar);
+      final before = tester.getRect(find.byKey(const Key('bar')));
+      expect(before.bottom, lessThanOrEqualTo(800 - 24));
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const Key('bar'))), before);
+      expect(
+        tester.getRect(find.text('Baris 40')).bottom,
+        lessThanOrEqualTo(before.top),
+      );
+    });
+
+    testWidgets('sits above the keyboard', (tester) async {
+      await open(tester, body: long, bottomBar: bar);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byKey(const Key('bar'))).bottom,
+        lessThanOrEqualTo(500),
+      );
+    });
   });
 
   testWidgets('Simpan calls onSave', (tester) async {

@@ -19,6 +19,17 @@ class SetupStatus {
   final bool hasActiveExpenseCategory;
 
   bool get isComplete => hasActiveWallet && hasActiveExpenseCategory;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SetupStatus &&
+      other.userId == userId &&
+      other.hasActiveWallet == hasActiveWallet &&
+      other.hasActiveExpenseCategory == hasActiveExpenseCategory;
+
+  @override
+  int get hashCode =>
+      Object.hash(userId, hasActiveWallet, hasActiveExpenseCategory);
 }
 
 /// Follows the loaded wallets and categories, so it updates after every write.

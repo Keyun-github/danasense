@@ -130,6 +130,7 @@ ThemeData buildAppTheme(Brightness brightness) {
           shape: stadium,
           minimumSize: const Size(0, 50),
           foregroundColor: c.ink,
+          backgroundColor: c.sheetCell,
           side: BorderSide(color: c.separator),
         ),
       ),

@@ -36,6 +36,33 @@ void main() {
     ),
   );
 
+  testWidgets('onClosed is called once, whether a time is picked or not', (
+    tester,
+  ) async {
+    DateTime? picked = DateTime(2026, 12, 1, 8);
+    final events = <String>[];
+    await pumpThemed(
+      tester,
+      DateTimeField(
+        label: 'Tanggal',
+        value: value,
+        lastDate: DateTime(2027, 12, 19),
+        onChanged: (_) => events.add('changed'),
+        onClosed: () => events.add('closed'),
+        pick: (_, _) async => picked,
+      ),
+    );
+    await tester.tap(find.byType(DateTimeField));
+    await tester.pump();
+    expect(events, ['changed', 'closed']);
+
+    picked = null;
+    events.clear();
+    await tester.tap(find.byType(DateTimeField));
+    await tester.pump();
+    expect(events, ['closed']);
+  });
+
   Color? colorOf(WidgetTester tester, String text) =>
       tester.widget<Text>(find.text(text)).style?.color;
 

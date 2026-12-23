@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>DanaSense memakai kamera untuk memotret struk.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DanaSense membuka foto struk yang kamu pilih.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

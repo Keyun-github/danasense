@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'glass/glass_menu.dart';
+import 'trailing_amount.dart';
 
 class Choice<T> {
   const Choice(this.value, this.label, {this.trailing, this.depth = 0});
@@ -47,7 +50,8 @@ Future<T?> showChoiceMenu<T extends Object>(
 /// A picker that opens the glass menu. Shows [value]; a value that is not
 /// among [choices] counts as nothing chosen. Without choices the field is
 /// disabled. The row form (default) is a label with the chosen value at the
-/// right; the compact form is a small button for a toolbar.
+/// right, or under it when there is no room; the compact form is a small button
+/// for a toolbar.
 class ChoiceField<T extends Object> extends StatelessWidget {
   const ChoiceField({
     super.key,
@@ -101,72 +105,91 @@ class ChoiceField<T extends Object> extends StatelessWidget {
     );
   }
 
+  /// The most of the value's room that its trailing part takes, so part of the
+  /// label stays visible.
+  static const _trailingFraction = 0.7;
+
   Widget _row(AppColors colors, Choice<T>? chosen, bool enabled) {
+    final labelText = Text(
+      label,
+      style: AppTypography.formLabel.copyWith(
+        color: enabled ? colors.ink : colors.ink2,
+      ),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: LayoutBuilder(
-          builder: (context, row) => Row(
-            children: [
-              // At most half the row; the value takes the rest, so it and the
-              // chevron end at the right edge.
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: row.maxWidth / 2),
-                child: Text(
-                  label,
-                  style: AppTypography.formLabel.copyWith(
-                    color: enabled ? colors.ink : colors.ink2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: chosen == null
-                    ? const SizedBox.shrink()
-                    : LayoutBuilder(
-                        builder: (context, constraints) => Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                chosen.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.formValue.copyWith(
-                                  color: colors.ink2,
-                                ),
-                              ),
-                            ),
-                            if (chosen.trailing != null)
-                              // A very long amount shrinks, so part of the
-                              // label stays visible.
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: constraints.maxWidth * 0.7,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    chosen.trailing!,
-                                    maxLines: 1,
-                                    style: AppTypography.formValue.copyWith(
-                                      color: colors.ink2,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, row) {
+                  if (chosen == null) return labelText;
+                  // At most half the row; the value takes the rest, so it and
+                  // the chevron end at the right edge.
+                  final labelWidth = math.min(
+                    textWidth(context, label, AppTypography.formLabel),
+                    row.maxWidth / 2,
+                  );
+                  final room = row.maxWidth - labelWidth - 12;
+                  final trailing = chosen.trailing;
+                  if (trailing != null &&
+                      textWidth(context, trailing, AppTypography.formValue) >
+                          room * _trailingFraction) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [labelText, _value(colors, chosen)],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: row.maxWidth / 2),
+                        child: labelText,
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(child: _value(colors, chosen)),
+                    ],
+                  );
+                },
               ),
-              if (enabled) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
-              ],
+            ),
+            if (enabled) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
             ],
-          ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _value(AppColors colors, Choice<T> chosen) {
+    final style = AppTypography.formValue.copyWith(color: colors.ink2);
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(
+              chosen.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          if (chosen.trailing case final trailing?)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * _trailingFraction,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(trailing, maxLines: 1, style: style),
+              ),
+            ),
+        ],
       ),
     );
   }

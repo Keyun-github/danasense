@@ -33,6 +33,10 @@ void main() {
             builder: (_, _) => const Text('layar dompet baru'),
           ),
           GoRoute(
+            path: Routes.scan,
+            builder: (_, _) => const Text('layar scan'),
+          ),
+          GoRoute(
             path: Routes.kategori,
             builder: (_, _) => const Text('layar kategori'),
           ),
@@ -59,13 +63,13 @@ void main() {
     expect(find.text('layar kategori'), findsOneWidget);
   });
 
-  testWidgets('complete: Scan says it is coming', (tester) async {
+  testWidgets('complete: Scan opens the scan screen', (tester) async {
     await pumpGate(tester, wallet: true, category: true);
     expect(find.byIcon(Icons.document_scanner), findsOneWidget);
 
     await tester.tap(find.text('Scan'));
-    await tester.pump();
-    expect(find.text('Segera hadir'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('layar scan'), findsOneWidget);
   });
 
   test('labelOf names each state', () {

@@ -11,6 +11,10 @@ import 'core/theme/font_licenses.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/categories/data/category_repository.dart';
 import 'features/categories/data/supabase_category_repository.dart';
+import 'features/scan/data/device_photo_source.dart';
+import 'features/scan/data/receipt_photo_source.dart';
+import 'features/scan/data/scan_repository.dart';
+import 'features/scan/data/supabase_scan_repository.dart';
 import 'features/transactions/data/supabase_transaction_repository.dart';
 import 'features/transactions/data/transaction_repository.dart';
 import 'features/wallets/data/supabase_wallet_repository.dart';
@@ -58,6 +62,10 @@ Future<void> main() async {
         transactionRepositoryProvider.overrideWithValue(
           SupabaseTransactionRepository(client),
         ),
+        scanRepositoryProvider.overrideWithValue(
+          SupabaseScanRepository(client),
+        ),
+        receiptPhotoSourceProvider.overrideWithValue(DevicePhotoSource()),
       ],
       child: const DanaSenseApp(),
     ),

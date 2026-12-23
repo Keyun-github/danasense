@@ -99,6 +99,23 @@ void main() {
     expect(balance(), 100000);
   });
 
+  test('a write of another feature reloads the same things', () async {
+    await start();
+    await actions().runAndReload(() async {
+      wallets.setBalance('w1', 75000);
+      transactions.stored = [testTransaction()];
+    });
+    expect((balance(), expense(), listed()), (75000, 25000, 't1'));
+
+    final lists = wallets.listCalls;
+    await expectLater(
+      actions().runAndReload(() async => throw offline),
+      throwsA(offline),
+    );
+    await pumpEventQueue();
+    expect(wallets.listCalls, lists);
+  });
+
   test('a failed reload does not turn a saved write into a failure', () async {
     await start();
     wallets.listError = offline;

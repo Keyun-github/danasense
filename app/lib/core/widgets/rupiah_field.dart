@@ -12,6 +12,7 @@ class RupiahField extends StatelessWidget {
     required this.label,
     this.onChanged,
     this.borderless = false,
+    this.negative = false,
   });
 
   final TextEditingController controller;
@@ -23,8 +24,12 @@ class RupiahField extends StatelessWidget {
   /// For inside a [FieldBox]: no border, no fill, compact, tabular figures.
   final bool borderless;
 
+  /// Shows a minus in front of "Rp". The controller never holds it.
+  final bool negative;
+
   @override
   Widget build(BuildContext context) {
+    final prefix = negative ? '-Rp' : 'Rp';
     return TextField(
       controller: controller,
       keyboardType: TextInputType.number,
@@ -34,14 +39,14 @@ class RupiahField extends StatelessWidget {
           ? cellFieldDecoration(
               labelText: label,
               hintText: '0',
-              prefixText: 'Rp',
+              prefixText: prefix,
               isDense: true,
               contentPadding: fieldBoxPadding,
               floatingLabelBehavior: FloatingLabelBehavior.always,
             )
           : InputDecoration(
               labelText: label,
-              prefixText: 'Rp',
+              prefixText: prefix,
               border: const OutlineInputBorder(),
             ),
       onChanged: onChanged,

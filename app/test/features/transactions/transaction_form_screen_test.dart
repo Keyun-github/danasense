@@ -360,6 +360,23 @@ void main() {
     expect((hapus.dy - save.dy).abs(), lessThan(1));
   });
 
+  testWidgets('closes for good when all reloads end within one frame', (
+    tester,
+  ) async {
+    await open(tester, Routes.transaksiUbah('t1'));
+    wallets.listHold = Completer();
+    transactions.holdReads = Completer();
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(TransactionForm), findsOneWidget);
+    wallets.listHold!.complete();
+    await tester.idle();
+    transactions.holdReads!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionForm), findsNothing);
+  });
+
   testWidgets('not found: the sheet with a disabled Simpan; Batal closes it', (
     tester,
   ) async {
