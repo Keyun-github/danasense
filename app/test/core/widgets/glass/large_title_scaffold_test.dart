@@ -268,6 +268,19 @@ void main() {
     );
   });
 
+  testWidgets('a tab root title is a heading that names no route', (
+    tester,
+  ) async {
+    await pumpThemed(
+      tester,
+      const LargeTitleScaffold(title: 'Judul', slivers: []),
+    );
+    expect(
+      tester.getSemantics(find.text('Judul')),
+      isSemantics(isHeader: true, namesRoute: false),
+    );
+  });
+
   // The default test font is 1 em per glyph, far wider than the app font, so
   // these measure with the real one. A loaded font stays loaded, so the group
   // comes last.

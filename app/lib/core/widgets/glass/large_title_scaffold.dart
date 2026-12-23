@@ -68,8 +68,12 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
     final colors = AppColors.of(context);
     final onRefresh = widget.onRefresh;
     final bottomBar = widget.bottomBar;
-    Widget title = _LargeTitle(widget.title);
-    if (widget.namesRoute) title = RouteTitle(child: title);
+    // Always a heading; RouteTitle is one already. Two header annotations
+    // would split it from the route name.
+    final largeTitle = _LargeTitle(widget.title);
+    final title = widget.namesRoute
+        ? RouteTitle(child: largeTitle)
+        : Semantics(header: true, child: largeTitle);
     Widget scroll = CustomScrollView(
       physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       slivers: [
