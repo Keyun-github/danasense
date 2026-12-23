@@ -172,8 +172,8 @@ ThemeData buildAppTheme(Brightness brightness) {
         ),
       ),
     ),
-    // A theme cannot blur: dialogs are plain cards until the glass confirm
-    // dialog lands. No screen uses PopupMenuButton any more.
+    // No screen uses PopupMenuButton any more; menus are glass (showGlassMenu).
+    // Kept as a plain-card fallback.
     popupMenuTheme: PopupMenuThemeData(
       color: c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
