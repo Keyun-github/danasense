@@ -171,7 +171,7 @@ class _CategoryRow extends StatelessWidget {
                 children: [
                   Text(
                     category.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.rowTitle.copyWith(color: colors.ink),
                   ),

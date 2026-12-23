@@ -3,6 +3,7 @@ import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/solid/grouped_section.dart';
 import 'package:danasense/core/widgets/solid/pill_segmented.dart';
 import 'package:danasense/features/categories/domain/category.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -315,5 +316,19 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('glass-tab-bar'))).top,
       ),
     );
+  });
+
+  testWidgets('a long name wraps to two lines on 360 dp', (tester) async {
+    await openKategori(
+      tester,
+      size: const Size(360, 800),
+      initial: [testCategory(name: 'Kebutuhan rumah tangga')],
+    );
+    final name = tester.renderObject<RenderParagraph>(
+      find.text('Kebutuhan rumah tangga'),
+    );
+    expect(name.didExceedMaxLines, isFalse);
+    // Two 21-dp lines.
+    expect(name.size.height, 42);
   });
 }
