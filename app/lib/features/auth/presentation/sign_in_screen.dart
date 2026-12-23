@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/content_width.dart';
 import '../data/auth_repository.dart';
 
@@ -36,7 +38,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = AppColors.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -46,29 +48,38 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 72,
-                    color: theme.colorScheme.primary,
+                  // Shrinks at large text rather than breaking the word.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'DanaSense',
+                      key: const Key('brand'),
+                      style: AppTypography.largeTitle.copyWith(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        color: c.ink,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Text('DanaSense', style: theme.textTheme.headlineMedium),
                   const SizedBox(height: 8),
                   Text(
                     'Catat keuangan pribadi dari struk, bukti transfer, dan QRIS.',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
+                    style: AppTypography.body.copyWith(color: c.ink2),
                   ),
                   const SizedBox(height: 32),
                   FilledButton.icon(
                     key: const Key('google-sign-in'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 52),
+                    ),
                     onPressed: _busy ? null : _signIn,
                     icon: _busy
                         ? const SizedBox.square(
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.login),
+                        : const Icon(Icons.login_rounded),
                     label: const Text('Masuk dengan Google'),
                   ),
                   if (_error != null) ...[
@@ -77,7 +88,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       _error!,
                       key: const Key('sign-in-error'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: theme.colorScheme.error),
+                      style: AppTypography.body.copyWith(color: c.danger),
                     ),
                   ],
                 ],

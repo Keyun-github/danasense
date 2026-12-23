@@ -25,6 +25,9 @@ class FakeWalletRepository implements WalletRepository {
   /// Writes wait on this while it is set.
   Completer<void>? hold;
 
+  /// [list] waits on this while it is set.
+  Completer<void>? listHold;
+
   int listCalls = 0;
 
   /// What the database would compute after a transaction.
@@ -45,6 +48,7 @@ class FakeWalletRepository implements WalletRepository {
   @override
   Future<List<Wallet>> list() async {
     listCalls++;
+    if (listHold != null) await listHold!.future;
     if (listError != null) throw listError!;
     return [..._wallets];
   }
