@@ -49,7 +49,7 @@ void main() {
     expect(find.widgetWithText(LargeTitleScaffold, 'Dompet'), findsOneWidget);
   });
 
-  testWidgets('Kategori button and the last wallet stay above the bar', (
+  testWidgets('Kategori button and the end of Dompet stay above the bar', (
     tester,
   ) async {
     useBottomInset(tester, 48);
@@ -75,8 +75,9 @@ void main() {
       3000,
     );
     await tester.pumpAndSettle();
+    // The footnote is the last thing on the page.
     expect(
-      tester.getRect(find.text('Dompet 14')).bottom,
+      tester.getRect(find.textContaining('Saldo dihitung dari')).bottom,
       lessThanOrEqualTo(top),
     );
   });

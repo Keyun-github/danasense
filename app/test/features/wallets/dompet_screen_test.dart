@@ -264,7 +264,7 @@ void main() {
   });
 
   testWidgets(
-    'the last wallet scrolls clear of the tab bar with a 48-dp inset',
+    'the end of the list scrolls clear of the tab bar with a 48-dp inset',
     (tester) async {
       useBottomInset(tester, 48);
       await pumpApp(
@@ -287,8 +287,9 @@ void main() {
         3000,
       );
       await tester.pumpAndSettle();
+      // The footnote is the last thing on the page.
       expect(
-        tester.getRect(find.text('Dompet 8')).bottom,
+        tester.getRect(find.textContaining('Saldo dihitung dari')).bottom,
         lessThanOrEqualTo(
           tester.getRect(find.byKey(const ValueKey('glass-tab-bar'))).top,
         ),
