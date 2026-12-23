@@ -15,6 +15,7 @@ class GlassMenuItem<T> {
     this.depth = 0,
     this.selected = false,
     this.destructive = false,
+    this.enabled = true,
   });
 
   final T value;
@@ -27,6 +28,9 @@ class GlassMenuItem<T> {
   final int depth;
   final bool selected;
   final bool destructive;
+
+  /// A disabled row cannot be tapped; the menu stays open.
+  final bool enabled;
 }
 
 /// Opens a glass menu next to [anchor] (global coordinates) on the root
@@ -295,12 +299,19 @@ class _MenuItemRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final color = item.destructive ? colors.danger : colors.ink;
+    final color = !item.enabled
+        ? colors.ink3
+        : item.destructive
+        ? colors.danger
+        : colors.ink;
     return Semantics(
       button: true,
+      enabled: item.enabled,
       selected: item.selected,
       child: InkWell(
-        onTap: () => Navigator.of(context).pop(item.value),
+        onTap: item.enabled
+            ? () => Navigator.of(context).pop(item.value)
+            : null,
         child: Padding(
           padding: EdgeInsets.only(left: 16.0 + 20 * item.depth, right: 16),
           child: Row(

@@ -251,4 +251,56 @@ void main() {
     final panel = tester.getRect(find.byKey(const ValueKey('glass-menu')));
     expect(panel.contains(tester.getCenter(find.text('Item 29'))), isTrue);
   });
+
+  testWidgets('a disabled item stays open, returns nothing, and reads as '
+      'disabled', (tester) async {
+    result = null;
+    var done = false;
+    await pumpThemed(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            result = await showGlassMenu<int>(
+              context,
+              anchor: const Rect.fromLTWH(100, 100, 120, 44),
+              items: const [
+                GlassMenuItem(value: 1, label: 'A', enabled: false),
+                GlassMenuItem(value: 2, label: 'B'),
+              ],
+            );
+            done = true;
+          },
+          child: const Text('Buka'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+
+    final ink = find.ancestor(
+      of: find.text('A'),
+      matching: find.byType(InkWell),
+    );
+    // Both the label and the blank end of the row.
+    await tester.tap(find.text('A'));
+    await tester.tapAt(tester.getRect(ink.first).centerRight.translate(-8, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('B'), findsOneWidget);
+    expect(done, isFalse);
+    expect(tester.widget<InkWell>(ink.first).onTap, isNull);
+    expect(
+      tester.widget<Text>(find.text('A')).style!.color,
+      AppColors.light.ink3,
+    );
+    expect(
+      tester.getSemantics(find.text('A')),
+      isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+    );
+
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    expect(result, 2);
+  });
 }

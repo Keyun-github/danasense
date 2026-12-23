@@ -9,11 +9,16 @@ class GroupedSection extends StatelessWidget {
     super.key,
     required this.children,
     this.separatorIndent = 16,
+    this.separatorIndentFor,
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
   });
 
   final List<Widget> children;
   final double separatorIndent;
+
+  /// The indent of the separator above `children[index]` (index >= 1);
+  /// overrides [separatorIndent].
+  final double Function(int index)? separatorIndentFor;
   final EdgeInsetsGeometry margin;
 
   @override
@@ -36,7 +41,7 @@ class GroupedSection extends StatelessWidget {
                     height: 1,
                     thickness: 1,
                     color: line,
-                    indent: separatorIndent,
+                    indent: separatorIndentFor?.call(i) ?? separatorIndent,
                   ),
                 children[i],
               ],

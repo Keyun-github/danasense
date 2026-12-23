@@ -1,4 +1,7 @@
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/core/widgets/solid/grouped_section.dart';
+import 'package:danasense/core/widgets/solid/pill_segmented.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,30 +10,43 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/theme_harness.dart';
 
 void main() {
   late FakeCategoryRepository categories;
 
-  Future<void> openKategori(WidgetTester tester) async {
+  Future<void> openKategori(
+    WidgetTester tester, {
+    List<Category>? initial,
+    Size size = const Size(400, 800),
+  }) async {
     categories = FakeCategoryRepository(
-      initial: [
-        testCategory(id: 'mm'),
-        testCategory(id: 'jk', name: 'Jajan & kopi', parentId: 'mm'),
-        testCategory(
-          id: 'ml',
-          name: 'Makan di luar',
-          parentId: 'mm',
-          sortOrder: 1,
-        ),
-        testCategory(id: 'tr', name: 'Transportasi', sortOrder: 1),
-        testCategory(id: 'gj', name: 'Gaji', type: CategoryType.income),
-        testCategory(id: 'lm', name: 'Lama', parentId: 'tr', archived: true),
-      ],
+      initial:
+          initial ??
+          [
+            testCategory(id: 'mm'),
+            testCategory(id: 'jk', name: 'Jajan & kopi', parentId: 'mm'),
+            testCategory(
+              id: 'ml',
+              name: 'Makan di luar',
+              parentId: 'mm',
+              sortOrder: 1,
+            ),
+            testCategory(id: 'tr', name: 'Transportasi', sortOrder: 1),
+            testCategory(id: 'gj', name: 'Gaji', type: CategoryType.income),
+            testCategory(
+              id: 'lm',
+              name: 'Lama',
+              parentId: 'tr',
+              archived: true,
+            ),
+          ],
     );
     await pumpApp(
       tester,
       wallets: FakeWalletRepository(initial: [testWallet(isPrimary: true)]),
       categories: categories,
+      size: size,
     );
     await tester.tap(find.byKey(const ValueKey('tab-Kategori')));
     await tester.pumpAndSettle();
@@ -86,6 +102,14 @@ void main() {
     await openKategori(tester);
     await choose(tester, 'mm', 'Pindah ke atas');
     expect(categories.calls, isEmpty);
+    // The disabled item left the menu open.
+    expect(find.text('Pindah ke bawah'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 790));
+    await tester.pumpAndSettle();
+
+    await choose(tester, 'tr', 'Pindah ke bawah');
+    expect(categories.calls, isEmpty);
+    expect(find.text('Pindah ke atas'), findsOneWidget);
   });
 
   testWidgets('a rejected archive explains why', (tester) async {
@@ -132,7 +156,7 @@ void main() {
     await openKategori(tester);
     await tester.tap(find.text('Pemasukan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kategori baru'));
+    await tester.tap(find.byTooltip('Kategori baru'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Kategori baru'), findsOneWidget);
 
@@ -208,5 +232,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.widgetWithText(AppBar, 'Ubah kategori'), findsOneWidget);
+  });
+
+  testWidgets('the type is a pill segmented', (tester) async {
+    await openKategori(tester);
+    expect(find.byType(PillSegmented<CategoryType>), findsOneWidget);
+    await tester.tap(find.text('Pemasukan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gaji'), findsOneWidget);
+    expect(find.text('Transportasi'), findsNothing);
+  });
+
+  testWidgets('subs are indented 32 dp under their parent', (tester) async {
+    await openKategori(tester);
+    double left(String name) => tester.getTopLeft(find.text(name)).dx;
+    expect(left('Jajan & kopi') - left('Makan & Minum'), 32);
+    // The separator above a row starts under its name.
+    expect(
+      [
+        for (final d in tester.widgetList<Divider>(
+          find.descendant(
+            of: find.byType(GroupedSection),
+            matching: find.byType(Divider),
+          ),
+        ))
+          d.indent,
+      ],
+      [102, 102, 70],
+    );
+  });
+
+  testWidgets('the menu is headed by the name, apart from the row button', (
+    tester,
+  ) async {
+    await openKategori(tester);
+    expect(
+      tester.getSemantics(find.text('Transportasi')),
+      isSemantics(label: 'Transportasi', isButton: true),
+    );
+    await tester.tap(find.byKey(const Key('category-menu-tr')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('glass-menu')),
+        matching: find.text('Transportasi'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('Hapus')).style!.color,
+      AppColors.light.danger,
+    );
+  });
+
+  testWidgets('the header fits 360 dp at 200% text', (tester) async {
+    useTextScale(tester, 2);
+    await openKategori(tester, size: const Size(360, 800));
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Tambah dari template'), findsOneWidget);
+    expect(find.byTooltip('Kategori baru'), findsOneWidget);
+  });
+
+  testWidgets('the last category scrolls clear of the tab bar with a 48-dp '
+      'inset', (tester) async {
+    useBottomInset(tester, 48);
+    await openKategori(
+      tester,
+      initial: [
+        for (var i = 1; i <= 10; i++)
+          testCategory(id: 'c$i', name: 'Kategori $i', sortOrder: i),
+      ],
+    );
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -3000),
+      3000,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Kategori 10')).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('glass-tab-bar'))).top,
+      ),
+    );
   });
 }

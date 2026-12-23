@@ -3,12 +3,25 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/glass/glass_menu.dart';
+import '../../../core/widgets/glass/large_title_scaffold.dart';
+import '../../../core/widgets/solid/archived_section.dart';
+import '../../../core/widgets/solid/grouped_section.dart';
+import '../../../core/widgets/solid/pill_segmented.dart';
+import '../../../core/widgets/solid/round_icon_button.dart';
 import '../application/categories_controller.dart';
 import '../domain/category.dart';
 import '../domain/category_tree.dart';
 import 'category_avatar.dart';
+
+/// Separators start under the category name, past the circle.
+const _separatorIndent = 70.0;
+
+/// How far a sub category sits to the right of its parent.
+const _depthIndent = 32.0;
 
 /// The category tree per type; archived categories are folded away.
 class KategoriScreen extends ConsumerStatefulWidget {
@@ -18,84 +31,83 @@ class KategoriScreen extends ConsumerStatefulWidget {
   ConsumerState<KategoriScreen> createState() => _KategoriScreenState();
 }
 
-class _KategoriScreenState extends ConsumerState<KategoriScreen>
-    with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(
-    length: CategoryType.values.length,
-    vsync: this,
-  );
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
+class _KategoriScreenState extends ConsumerState<KategoriScreen> {
+  CategoryType _type = CategoryType.expense;
 
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(categoriesProvider).value ?? const <Category>[];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kategori'),
-        actions: [
-          IconButton(
-            tooltip: 'Tambah dari template',
-            icon: const Icon(Icons.playlist_add),
-            onPressed: () => context.push(Routes.kategoriTemplate),
+    final tree = activeTree(all, _type);
+    final archived = archivedOf(all, _type);
+
+    return LargeTitleScaffold(
+      title: 'Kategori',
+      actions: [
+        RoundIconButton(
+          icon: Icons.playlist_add_rounded,
+          tooltip: 'Tambah dari template',
+          onPressed: () => context.push(Routes.kategoriTemplate),
+        ),
+        RoundIconButton(
+          icon: Icons.add_rounded,
+          tooltip: 'Kategori baru',
+          onPressed: () => context.push(Routes.kategoriBaruFor(_type)),
+        ),
+      ],
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          // One box, so the archive stays open when scrolled out of view.
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PillSegmented<CategoryType>(
+                  segments: [
+                    for (final type in CategoryType.values)
+                      ButtonSegment(value: type, label: Text(type.label)),
+                  ],
+                  selected: _type,
+                  onChanged: (type) => setState(() => _type = type),
+                ),
+                if (tree.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  GroupedSection(
+                    margin: EdgeInsets.zero,
+                    separatorIndentFor: (i) =>
+                        _separatorIndent + _depthIndent * tree[i].depth,
+                    children: [
+                      for (final row in tree)
+                        _CategoryRow(
+                          key: ValueKey(row.category.id),
+                          all: all,
+                          category: row.category,
+                          row: row,
+                        ),
+                    ],
+                  ),
+                ],
+                if (archived.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ArchivedSection(
+                    // Each type has its own archive, closed at first.
+                    key: ValueKey(_type),
+                    count: archived.length,
+                    separatorIndent: _separatorIndent,
+                    children: [
+                      for (final category in archived)
+                        _CategoryRow(
+                          key: ValueKey(category.id),
+                          all: all,
+                          category: category,
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: [for (final type in CategoryType.values) Tab(text: type.label)],
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        // Every tab stays alive, so the shared default tag would clash.
-        heroTag: null,
-        onPressed: () => context.push(
-          Routes.kategoriBaruFor(CategoryType.values[_tabs.index]),
-        ),
-        icon: const Icon(Icons.add),
-        label: const Text('Kategori baru'),
-      ),
-      body: ContentWidth(
-        child: TabBarView(
-          controller: _tabs,
-          children: [
-            for (final type in CategoryType.values)
-              _CategoryList(all: all, type: type),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryList extends StatelessWidget {
-  const _CategoryList({required this.all, required this.type});
-
-  final List<Category> all;
-  final CategoryType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final archived = archivedOf(all, type);
-    return ListView(
-      // Keeps the last row clear of the floating button.
-      padding: EdgeInsets.only(
-        bottom: 88 + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        for (final row in activeTree(all, type))
-          _CategoryTile(all: all, category: row.category, row: row),
-        if (archived.isNotEmpty)
-          ExpansionTile(
-            title: Text('Diarsipkan (${archived.length})'),
-            children: [
-              for (final category in archived)
-                _CategoryTile(all: all, category: category),
-            ],
-          ),
       ],
     );
   }
@@ -113,8 +125,14 @@ enum _CategoryAction {
   final String label;
 }
 
-class _CategoryTile extends ConsumerWidget {
-  const _CategoryTile({required this.all, required this.category, this.row});
+/// A category in a list card; an active one opens its form when tapped.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    super.key,
+    required this.all,
+    required this.category,
+    this.row,
+  });
 
   final List<Category> all;
   final Category category;
@@ -122,8 +140,126 @@ class _CategoryTile extends ConsumerWidget {
   /// Place in the tree; null for an archived category.
   final CategoryRow? row;
 
-  void _edit(BuildContext context) =>
-      context.push(Routes.kategoriUbah(category.id));
+  String? get _archivedParentLabel {
+    if (row != null || category.parentId == null) return null;
+    final parent = all.where((c) => c.id == category.parentId).firstOrNull;
+    return parent == null ? null : 'Sub dari ${parent.name}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final row = this.row;
+    final parentLabel = _archivedParentLabel;
+
+    Widget content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 68),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16 + _depthIndent * (row?.depth ?? 0),
+          12,
+          0,
+          12,
+        ),
+        child: Row(
+          spacing: 14,
+          children: [
+            CategoryAvatar(icon: category.icon, color: category.color),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.rowTitle.copyWith(color: colors.ink),
+                  ),
+                  if (parentLabel != null)
+                    Text(
+                      parentLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(color: colors.ink2),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (row != null) {
+      content = MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => context.push(Routes.kategoriUbah(category.id)),
+            child: content,
+          ),
+        ),
+      );
+    }
+    return Padding(
+      // The menu button's own inset makes up the rest of the 16 dp.
+      padding: const EdgeInsets.only(right: 4),
+      child: Row(
+        spacing: 4,
+        children: [
+          Expanded(child: content),
+          _CategoryMenuButton(all: all, category: category, row: row),
+        ],
+      ),
+    );
+  }
+}
+
+/// The "⋯" button of a category row and the glass menu it opens.
+class _CategoryMenuButton extends ConsumerWidget {
+  const _CategoryMenuButton({
+    required this.all,
+    required this.category,
+    required this.row,
+  });
+
+  final List<Category> all;
+  final Category category;
+  final CategoryRow? row;
+
+  List<_CategoryAction> get _actions => row == null
+      ? const [_CategoryAction.restore, _CategoryAction.delete]
+      : const [
+          _CategoryAction.edit,
+          _CategoryAction.moveUp,
+          _CategoryAction.moveDown,
+          _CategoryAction.archive,
+          _CategoryAction.delete,
+        ];
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final box = context.findRenderObject()! as RenderBox;
+    final action = await showGlassMenu<_CategoryAction>(
+      context,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      header: _MenuHeader(category),
+      items: [
+        for (final action in _actions)
+          GlassMenuItem(
+            value: action,
+            label: action.label,
+            enabled: switch (action) {
+              _CategoryAction.moveUp => !row!.isFirst,
+              _CategoryAction.moveDown => !row!.isLast,
+              _ => true,
+            },
+            destructive: action == _CategoryAction.delete,
+          ),
+      ],
+    );
+    if (action == null || !context.mounted) return;
+    await _run(context, ref, action);
+  }
 
   Future<void> _run(
     BuildContext context,
@@ -139,7 +275,7 @@ class _CategoryTile extends ConsumerWidget {
 
     switch (action) {
       case _CategoryAction.edit:
-        _edit(context);
+        context.push(Routes.kategoriUbah(category.id));
       case _CategoryAction.moveUp:
         await move(-1);
       case _CategoryAction.moveDown:
@@ -163,50 +299,35 @@ class _CategoryTile extends ConsumerWidget {
     }
   }
 
-  String? get _archivedParentLabel {
-    if (row != null || category.parentId == null) return null;
-    final parent = all.where((c) => c.id == category.parentId).firstOrNull;
-    return parent == null ? null : 'Sub dari ${parent.name}';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final row = this.row;
-    final subtitle = _archivedParentLabel;
-    final actions = row == null
-        ? const [_CategoryAction.restore, _CategoryAction.delete]
-        : const [
-            _CategoryAction.edit,
-            _CategoryAction.moveUp,
-            _CategoryAction.moveDown,
-            _CategoryAction.archive,
-            _CategoryAction.delete,
-          ];
-    return ListTile(
-      contentPadding: EdgeInsets.only(
-        left: 16 + 32.0 * (row?.depth ?? 0),
-        right: 4,
+    return IconButton(
+      key: Key('category-menu-${category.id}'),
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+      icon: const Icon(Icons.more_horiz_rounded, size: 22),
+      color: AppColors.of(context).ink2,
+      onPressed: () => _open(context, ref),
+    );
+  }
+}
+
+class _MenuHeader extends StatelessWidget {
+  const _MenuHeader(this.category);
+
+  final Category category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Text(
+        category.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.rowTitle.copyWith(
+          color: AppColors.of(context).ink,
+        ),
       ),
-      leading: CategoryAvatar(icon: category.icon, color: category.color),
-      title: Text(category.name),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      trailing: PopupMenuButton<_CategoryAction>(
-        key: Key('category-menu-${category.id}'),
-        onSelected: (action) => _run(context, ref, action),
-        itemBuilder: (context) => [
-          for (final action in actions)
-            PopupMenuItem(
-              value: action,
-              enabled: switch (action) {
-                _CategoryAction.moveUp => !row!.isFirst,
-                _CategoryAction.moveDown => !row!.isLast,
-                _ => true,
-              },
-              child: Text(action.label),
-            ),
-        ],
-      ),
-      onTap: row == null ? null : () => _edit(context),
     );
   }
 }

@@ -21,6 +21,19 @@ void main() {
     expect(find.byType(SolidSurface), findsOneWidget);
   });
 
+  testWidgets('separatorIndentFor sets each separator', (tester) async {
+    await pumpThemed(
+      tester,
+      GroupedSection(
+        separatorIndent: 66,
+        separatorIndentFor: (i) => i * 10.0,
+        children: const [Text('A'), Text('B'), Text('C')],
+      ),
+    );
+    final dividers = tester.widgetList<Divider>(find.byType(Divider));
+    expect([for (final d in dividers) d.indent], [10, 20]);
+  });
+
   testWidgets('one row has no separator', (tester) async {
     await pumpThemed(tester, const GroupedSection(children: [Text('A')]));
     expect(find.byType(Divider), findsNothing);

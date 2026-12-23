@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/categories/domain/category_templates.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,7 +70,7 @@ void main() {
     expect(drafts.map((d) => d.name), ['Transportasi', 'Kesehatan', 'Bensin']);
     expect(drafts.last.parentId, drafts.first.id);
     expect(drafts.first.id, isNotNull);
-    expect(find.widgetWithText(AppBar, 'Kategori'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitleScaffold, 'Kategori'), findsOneWidget);
     expect(find.text('Bensin'), findsOneWidget);
   });
 

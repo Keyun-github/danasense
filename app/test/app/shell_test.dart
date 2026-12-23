@@ -65,7 +65,7 @@ void main() {
     final top = tester.getRect(bar()).top;
     await goTo(tester, 'Kategori');
     expect(
-      tester.getRect(find.byType(FloatingActionButton)).bottom,
+      tester.getRect(find.byTooltip('Kategori baru')).bottom,
       lessThanOrEqualTo(top),
     );
     await goTo(tester, 'Dompet');
