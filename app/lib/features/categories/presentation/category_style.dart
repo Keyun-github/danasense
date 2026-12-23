@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 const String kDefaultCategoryIcon = 'category';
 
 /// Icons the user can choose from, by the key stored in the database.
@@ -60,4 +62,32 @@ Color categoryColor(String? hex, Color fallback) {
       ? int.tryParse(hex.substring(1), radix: 16)
       : null;
   return value == null ? fallback : Color(0xFF000000 | value);
+}
+
+/// How a category's icon is drawn: the [glyph] on a circle of [fill], which is
+/// the stored color made translucent. In the dark a deep color such as purple
+/// or brown would sink into its circle, so its glyph is lightened until it
+/// reads at 3:1; the stored color does not change.
+({Color glyph, Color fill}) categoryTint(
+  String? hex,
+  AppColors colors,
+  Brightness brightness,
+) {
+  final stored = categoryColor(hex, colors.ink2);
+  if (brightness == Brightness.light) {
+    return (glyph: stored, fill: stored.withValues(alpha: 0.14));
+  }
+  final fill = stored.withValues(alpha: 0.22);
+  // The lightest surface a category sits on, so it also reads on the others.
+  final behind = Color.alphaBlend(fill, colors.sheetCell).computeLuminance();
+  final hsl = HSLColor.fromColor(stored);
+  var glyph = stored;
+  for (
+    var lightness = hsl.lightness;
+    (glyph.computeLuminance() + 0.05) / (behind + 0.05) < 3 && lightness < 1;
+  ) {
+    lightness = (lightness + 0.02).clamp(0.0, 1.0);
+    glyph = hsl.withLightness(lightness).toColor();
+  }
+  return (glyph: glyph, fill: fill);
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../content_width.dart';
+import '../fitted_title.dart';
 import '../route_title.dart';
 import '../solid/round_icon_button.dart';
 
@@ -175,10 +176,10 @@ class _SheetHeader extends StatelessWidget {
             onPressed: () => Navigator.maybePop(context),
           ),
           middle: RouteTitle(
-            child: Text(
+            child: FittedTitle(
               title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              minScale: 0.7,
               style: AppTypography.sheetTitle.copyWith(color: colors.ink),
             ),
           ),

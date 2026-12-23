@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_typography.dart';
 import '../content_width.dart';
+import '../fitted_title.dart';
 import '../route_title.dart';
 import 'glass_surface.dart';
 
@@ -70,7 +69,10 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
     final bottomBar = widget.bottomBar;
     // Always a heading; RouteTitle is one already. Two header annotations
     // would split it from the route name.
-    final largeTitle = _LargeTitle(widget.title);
+    final largeTitle = FittedTitle(
+      widget.title,
+      style: Theme.of(context).textTheme.headlineLarge!,
+    );
     final title = widget.namesRoute
         ? RouteTitle(child: largeTitle)
         : Semantics(header: true, child: largeTitle);
@@ -162,69 +164,6 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The large title on up to two lines. At large text sizes it shrinks as far
-/// as needed to keep its longest word whole. It also gives up some enlargement,
-/// never going below its normal size, to show the whole title before it
-/// resorts to the ellipsis.
-class _LargeTitle extends StatelessWidget {
-  const _LargeTitle(this.title);
-
-  final String title;
-
-  /// How much to enlarge the title to show it in [maxWidth].
-  double _fit(BuildContext context, TextStyle style, double maxWidth) {
-    var drawn = DefaultTextStyle.of(context).style.merge(style);
-    if (MediaQuery.boldTextOf(context)) {
-      drawn = drawn.merge(const TextStyle(fontWeight: FontWeight.bold));
-    }
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      locale: Localizations.maybeLocaleOf(context),
-    );
-    void layout(String text, double factor, {double width = double.infinity}) {
-      painter
-        ..text = TextSpan(text: text, style: drawn)
-        ..textScaler = TextScaler.linear(factor)
-        ..layout(maxWidth: width);
-    }
-
-    final size = style.fontSize!;
-    var factor = MediaQuery.textScalerOf(context).scale(size) / size;
-
-    var widest = 0.0;
-    for (final word in title.split(RegExp(r'\s+'))) {
-      layout(word, factor);
-      widest = math.max(widest, painter.width);
-    }
-    if (widest > maxWidth) factor *= maxWidth / widest;
-
-    painter.maxLines = 2;
-    while (factor > 1) {
-      layout(title, factor, width: maxWidth);
-      if (!painter.didExceedMaxLines) break;
-      factor = math.max(1, factor * 0.95);
-    }
-    painter.dispose();
-    return factor;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineLarge!;
-    return LayoutBuilder(
-      builder: (context, constraints) => Text(
-        title,
-        style: style,
-        textScaler: TextScaler.linear(
-          _fit(context, style, constraints.maxWidth),
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
       ),
     );
   }

@@ -314,30 +314,41 @@ class _MenuItemRow<T> extends StatelessWidget {
             : null,
         child: Padding(
           padding: EdgeInsets.only(left: 16.0 + 20 * item.depth, right: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.menuItem.copyWith(color: color),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.menuItem.copyWith(color: color),
+                  ),
                 ),
-              ),
-              if (item.trailing != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  item.trailing!,
-                  maxLines: 1,
-                  style: AppTypography.money(AppTypography.caption)
-                      .copyWith(color: colors.ink2),
-                ),
+                if (item.trailing != null) ...[
+                  const SizedBox(width: 8),
+                  // A huge amount shrinks, so the label stays readable.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * 0.6,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.trailing!,
+                        maxLines: 1,
+                        style: AppTypography.money(AppTypography.caption)
+                            .copyWith(color: colors.ink2),
+                      ),
+                    ),
+                  ),
+                ],
+                if (item.selected) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.check_rounded, size: 20, color: color),
+                ],
               ],
-              if (item.selected) ...[
-                const SizedBox(width: 8),
-                Icon(Icons.check_rounded, size: 20, color: color),
-              ],
-            ],
+            ),
           ),
         ),
       ),

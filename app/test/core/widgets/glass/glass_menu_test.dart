@@ -303,4 +303,30 @@ void main() {
     expect(done, isTrue);
     expect(result, 2);
   });
+
+  testWidgets('a huge amount shrinks so the label stays readable at 200%', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    await open(
+      tester,
+      anchorAt: const Offset(200, 200),
+      custom: const [
+        GlassMenuItem(
+          value: 1,
+          label: 'BCA',
+          trailing: ' · Rp999.999.999.999.999',
+          selected: true,
+        ),
+        GlassMenuItem(value: 2, label: 'GoPay', trailing: ' · Rp1.000'),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    final panel = tester.getRect(find.byKey(const ValueKey('glass-menu')));
+    final check = tester.getRect(find.byIcon(Icons.check_rounded));
+    final amount = tester.getRect(find.text(' · Rp999.999.999.999.999'));
+    expect(tester.getSize(find.text('BCA')).width, greaterThanOrEqualTo(60));
+    expect(amount.right, lessThanOrEqualTo(check.left));
+    expect(check.right, lessThanOrEqualTo(panel.right));
+  });
 }

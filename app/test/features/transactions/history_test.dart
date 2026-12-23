@@ -94,7 +94,7 @@ void main() {
   });
 
   group('describeTransaction', () {
-    (String, String, String, String?) describe(Transaction t) {
+    (String, String?, String, String?) describe(Transaction t) {
       final (:title, :subtitle, :amount, :wallet) = describeTransaction(
         t,
         wallets: wallets,
@@ -126,7 +126,8 @@ void main() {
         amount,
         'BCA',
       ));
-      expect(describe(expense()), ('Jajan & kopi', subtitle, amount, 'BCA'));
+      // The category is the title then, so it is not said twice.
+      expect(describe(expense()), (subtitle, null, amount, 'BCA'));
     });
 
     test('income', () {
@@ -155,7 +156,7 @@ void main() {
     test('lines in several categories', () {
       expect(describe(spend('t', ['kopi', 'bensin'])), (
         'Beberapa kategori',
-        'Beberapa kategori',
+        null,
         '\u2212Rp50.000',
         'BCA',
       ));
@@ -164,7 +165,7 @@ void main() {
     test('several lines in one category', () {
       expect(describe(spend('t', ['kopi', 'kopi'])), (
         'Jajan & kopi',
-        'Jajan & kopi',
+        null,
         '\u2212Rp50.000',
         'BCA',
       ));

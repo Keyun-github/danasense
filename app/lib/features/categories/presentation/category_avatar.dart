@@ -21,15 +21,15 @@ class CategoryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = categoryColor(color, AppColors.of(context).ink2);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (:glyph, :fill) = categoryTint(
+      color,
+      AppColors.of(context),
+      Theme.of(context).brightness,
+    );
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: glyph.withValues(alpha: dark ? 0.22 : 0.14),
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
         child: Icon(categoryIcon(icon), size: size / 2, color: glyph),
       ),
     );

@@ -575,6 +575,25 @@ void main() {
     expect(inRow('t3', 'GoPay'), findsNothing);
   });
 
+  testWidgets('without a shop or description the category is named once', (
+    tester,
+  ) async {
+    transactions.stored = [testTransaction()];
+    await pumpApp(
+      tester,
+      wallets: wallets,
+      categories: categories,
+      transactions: transactions,
+    );
+    await goTo(tester, 'Riwayat');
+    final row = find.byKey(const ValueKey('transaction-t1'));
+    expect(
+      find.descendant(of: row, matching: find.text('Makan')),
+      findsOneWidget,
+    );
+    expect(tester.getSize(row).height, 68);
+  });
+
   testWidgets('no FAB; the + button and the glass tab bar are there', (
     tester,
   ) async {

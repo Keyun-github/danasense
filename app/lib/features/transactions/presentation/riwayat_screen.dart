@@ -236,7 +236,6 @@ class _TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final (:title, :subtitle, :amount, :wallet) = describeTransaction(
       transaction,
       wallets: wallets,
@@ -260,8 +259,11 @@ class _TransactionTile extends StatelessWidget {
       fill = colors.well;
     } else {
       icon = categoryIcon(category.icon);
-      glyph = categoryColor(category.color, colors.ink2);
-      fill = glyph.withValues(alpha: dark ? 0.22 : 0.14);
+      (:glyph, :fill) = categoryTint(
+        category.color,
+        colors,
+        Theme.of(context).brightness,
+      );
     }
 
     // Not a ListTile: its trailing slot is capped at 56 dp, which clips an
@@ -302,14 +304,15 @@ class _TransactionTile extends StatelessWidget {
                             color: colors.ink,
                           ),
                         ),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(
-                            color: colors.ink2,
+                        if (subtitle != null)
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              color: colors.ink2,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

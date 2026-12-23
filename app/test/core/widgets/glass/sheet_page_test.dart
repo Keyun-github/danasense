@@ -1,10 +1,12 @@
 import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/theme/app_theme.dart';
 import 'package:danasense/core/widgets/glass/sheet_page.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/real_font.dart';
 import '../../../helpers/theme_harness.dart';
 
 void main() {
@@ -349,5 +351,61 @@ void main() {
     await pushSheetRoute(tester, reduceMotion: true);
     await tester.pump();
     expect(tester.getRect(sheet).top, 54);
+  });
+
+  // Last, because a loaded font stays loaded.
+  group('with the app font the whole title shows', () {
+    setUpAll(loadAppFont);
+
+    final hapus = IconButton(
+      tooltip: 'Hapus',
+      icon: const Icon(Icons.delete_outline_rounded),
+      onPressed: () {},
+    );
+
+    for (final (title, edits) in const [
+      ('Tambah transaksi', false),
+      ('Kategori baru', false),
+      ('Ubah pengeluaran', true),
+      ('Ubah pemasukan', true),
+      ('Ubah pindah dana', true),
+    ]) {
+      for (final (width, scale) in const [
+        (320.0, 1.0),
+        (360.0, 1.0),
+        (360.0, 1.3),
+        (412.0, 1.3),
+      ]) {
+        testWidgets('"$title" on ${width.toInt()} dp at '
+            '${(scale * 100).round()}%', (tester) async {
+          useTextScale(tester, scale);
+          await open(
+            tester,
+            title: title,
+            onSave: () {},
+            size: Size(width, 740),
+            actions: [if (edits) hapus],
+          );
+          expect(tester.takeException(), isNull);
+          expectWholeWords(tester, title);
+          final text = tester.renderObject<RenderParagraph>(find.text(title));
+          expect(text.didExceedMaxLines, isFalse);
+          // Inside the header, clear of the body.
+          final rect = tester.getRect(find.text(title));
+          expect(rect.top, greaterThanOrEqualTo(54));
+          expect(
+            rect.bottom,
+            lessThan(tester.getTopLeft(find.text('Isi lembar')).dy),
+          );
+        });
+      }
+    }
+
+    testWidgets('a title with room keeps the theme size on one line', (
+      tester,
+    ) async {
+      await open(tester, title: 'Tambah transaksi', size: const Size(412, 800));
+      expect(tester.getSize(find.text('Tambah transaksi')).height, 22);
+    });
   });
 }

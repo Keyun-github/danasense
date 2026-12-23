@@ -432,19 +432,13 @@ class _TransactionFormState extends State<TransactionForm> {
     final category = widget.categories
         .where((category) => category.id == id)
         .firstOrNull;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final glyph = category == null
-        ? colors.ink2
-        : categoryColor(category.color, colors.ink2);
+    final (:glyph, :fill) = category == null
+        ? (glyph: colors.ink2, fill: colors.well)
+        : categoryTint(category.color, colors, Theme.of(context).brightness);
     return Container(
       width: 24,
       height: 24,
-      decoration: BoxDecoration(
-        color: category == null
-            ? colors.well
-            : glyph.withValues(alpha: dark ? 0.22 : 0.14),
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
       child: Icon(
         category == null
             ? Icons.category_outlined
