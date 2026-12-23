@@ -245,14 +245,19 @@ void main() {
 
   testWidgets('the keyboard keeps the balance field in view and Simpan on '
       'screen', (tester) async {
-    await pumpSheet(tester);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    // 500 dp less a 200-dp keyboard leaves 300: the field starts below that.
+    await pumpSheet(tester, size: const Size(400, 500));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
     await tester.pumpAndSettle();
     final balance = find.widgetWithText(TextField, 'Saldo saat ini');
-    await tester.tap(balance);
+    expect(tester.getRect(balance).bottom, greaterThan(300));
+
+    // The field's centre is behind the keyboard, so focus it without a tap
+    // position: showKeyboard is what a tap would lead to.
+    await tester.showKeyboard(balance);
     await tester.pumpAndSettle();
 
-    expect(tester.getRect(balance).bottom, lessThanOrEqualTo(800 - 300));
+    expect(tester.getRect(balance).bottom, lessThanOrEqualTo(300));
     expect(tester.getRect(submit).top, greaterThanOrEqualTo(0));
   });
 }
