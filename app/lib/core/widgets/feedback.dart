@@ -21,6 +21,21 @@ Future<void> runOrExplain(
   }
 }
 
+/// Once the next frame is drawn, scrolls the widget at [key] into view, moving
+/// no further than needed. For a save error above the part being edited.
+void revealAfterBuild(GlobalKey key) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    for (final policy in const [
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ]) {
+      final context = key.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(context, alignmentPolicy: policy);
+    }
+  });
+}
+
 /// True only when the user taps [action].
 Future<bool> confirm(
   BuildContext context, {

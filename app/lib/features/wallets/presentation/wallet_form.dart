@@ -6,6 +6,7 @@ import '../../../core/money.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/date_time_field.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
@@ -58,6 +59,7 @@ class _WalletFormState extends State<WalletForm> {
   bool _nameTouched = false;
   bool _submitted = false;
   String? _error;
+  final _errorKey = GlobalKey();
 
   DateTime _now() => (widget.now ?? DateTime.now)();
 
@@ -97,6 +99,7 @@ class _WalletFormState extends State<WalletForm> {
         _submitted = false;
         _error = failure.message;
       });
+      revealAfterBuild(_errorKey);
     }
   }
 
@@ -108,10 +111,14 @@ class _WalletFormState extends State<WalletForm> {
     final colors = AppColors.of(context);
     final error = _error == null
         ? null
-        : Text(
-            _error!,
-            key: const Key('wallet-form-error'),
-            style: AppTypography.body.copyWith(color: colors.danger),
+        : Semantics(
+            key: _errorKey,
+            liveRegion: true,
+            child: Text(
+              _error!,
+              key: const Key('wallet-form-error'),
+              style: AppTypography.body.copyWith(color: colors.danger),
+            ),
           );
 
     final fields = <Widget>[

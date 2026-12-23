@@ -13,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_transaction_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/sheet_error.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('id_ID'));
@@ -440,6 +442,24 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('tx-form-error'))).style?.color,
       AppColors.light.danger,
     );
+  });
+
+  testWidgets('a failed save scrolls back to the error', (tester) async {
+    final transactions = FakeTransactionRepository()
+      ..failNext = const AppFailure('Pesan uji');
+    await pumpForm(
+      tester,
+      onSubmit: (draft) => transactions.create('t1', draft),
+      size: const Size(360, 1600),
+    );
+    await choose(tester, 'line-category-0', 'Makan');
+    await enter(tester, 'line-amount-0', '5000');
+    // Short, so the error at the top is scrolled away.
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await scrollSheetToEnd(tester);
+    await save(tester);
+    expectErrorShown(tester, 'tx-form-error');
   });
 
   testWidgets('Simpan in the header stays disabled until the form is valid', (

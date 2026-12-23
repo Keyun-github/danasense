@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/big_amount.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/date_time_field.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
@@ -99,6 +100,7 @@ class _TransactionFormState extends State<TransactionForm> {
 
   bool _submitted = false;
   String? _error;
+  final _errorKey = GlobalKey();
 
   @override
   void initState() {
@@ -152,6 +154,7 @@ class _TransactionFormState extends State<TransactionForm> {
         _submitted = false;
         _error = failure.message;
       });
+      revealAfterBuild(_errorKey);
     }
   }
 
@@ -273,11 +276,15 @@ class _TransactionFormState extends State<TransactionForm> {
     if (_error != null)
       Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          _error!,
-          key: const Key('tx-form-error'),
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colors.danger),
+        child: Semantics(
+          key: _errorKey,
+          liveRegion: true,
+          child: Text(
+            _error!,
+            key: const Key('tx-form-error'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.danger),
+          ),
         ),
       ),
     if (problem != null)

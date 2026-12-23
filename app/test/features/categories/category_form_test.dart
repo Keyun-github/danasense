@@ -10,6 +10,9 @@ import 'package:danasense/features/categories/presentation/category_style.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_category_repository.dart';
+import '../../helpers/fixtures.dart';
+import '../../helpers/sheet_error.dart';
 import '../../helpers/theme_harness.dart';
 
 void main() {
@@ -230,6 +233,24 @@ void main() {
     final error = find.byKey(const Key('category-form-error'));
     expect(tester.getTopLeft(error).dy, lessThan(tester.getTopLeft(name).dy));
     expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('sheet mode: a failed save scrolls back to the error', (
+    tester,
+  ) async {
+    final categories = FakeCategoryRepository()
+      ..failNext = const AppFailure('Pesan uji');
+    await pumpSheet(
+      tester,
+      onSubmit: (result) => categories.createMany([testCategoryDraft()]),
+      size: const Size(360, 780),
+    );
+    await tester.enterText(name, 'Kopi');
+    await tester.pump();
+    await scrollSheetToEnd(tester);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expectErrorShown(tester, 'category-form-error');
   });
 
   Color? fill(WidgetTester tester, String icon) => tester

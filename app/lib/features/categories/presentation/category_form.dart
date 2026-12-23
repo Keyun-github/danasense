@@ -4,6 +4,7 @@ import '../../../core/errors.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/solid/form_cell.dart';
 import '../../../core/widgets/solid/pill_segmented.dart';
@@ -82,6 +83,7 @@ class _CategoryFormState extends State<CategoryForm> {
   bool _nameTouched = false;
   bool _submitted = false;
   String? _error;
+  final _errorKey = GlobalKey();
 
   @override
   void dispose() {
@@ -112,6 +114,7 @@ class _CategoryFormState extends State<CategoryForm> {
         _submitted = false;
         _error = failure.message;
       });
+      revealAfterBuild(_errorKey);
     }
   }
 
@@ -122,10 +125,14 @@ class _CategoryFormState extends State<CategoryForm> {
     final colors = AppColors.of(context);
     final error = _error == null
         ? null
-        : Text(
-            _error!,
-            key: const Key('category-form-error'),
-            style: AppTypography.body.copyWith(color: colors.danger),
+        : Semantics(
+            key: _errorKey,
+            liveRegion: true,
+            child: Text(
+              _error!,
+              key: const Key('category-form-error'),
+              style: AppTypography.body.copyWith(color: colors.danger),
+            ),
           );
 
     /// A heading over a cell of round choices.

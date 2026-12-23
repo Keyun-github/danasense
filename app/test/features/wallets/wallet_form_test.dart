@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/sheet_error.dart';
 import '../../helpers/theme_harness.dart';
 
 void main() {
@@ -220,6 +222,25 @@ void main() {
     final error = find.byKey(const Key('wallet-form-error'));
     expect(tester.getTopLeft(error).dy, lessThan(tester.getTopLeft(name).dy));
     expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('sheet mode: a failed save scrolls back to the error', (
+    tester,
+  ) async {
+    useTextScale(tester, 2);
+    final wallets = FakeWalletRepository()
+      ..failNext = const AppFailure('Pesan uji');
+    await pumpSheet(
+      tester,
+      onSubmit: wallets.create,
+      size: const Size(360, 780),
+    );
+    await tester.enterText(name, 'BCA');
+    await tester.pump();
+    await scrollSheetToEnd(tester);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expectErrorShown(tester, 'wallet-form-error');
   });
 
   testWidgets('the kind and the header fit 360 dp at 200% text', (
