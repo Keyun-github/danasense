@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/errors.dart';
 import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/glass/sheet_page.dart';
 import '../application/categories_controller.dart';
 import '../domain/category.dart';
 import '../domain/category_selection.dart';
@@ -80,17 +81,13 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
   }
 
   Future<void> _addCustom() async {
-    final result = await showModalBottomSheet<CategoryFormResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: SingleChildScrollView(
-          child: CategoryForm(
+    final result = await Navigator.of(context).push(
+      sheetRoute<CategoryFormResult>(
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        child: Builder(
+          builder: (sheetContext) => CategoryForm(
+            sheetTitle: 'Kategori baru',
+            submitLabel: 'Tambah',
             type: CategoryType.expense,
             allowTypeChoice: true,
             parentOptionsFor: (type) => [
@@ -98,8 +95,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
                 if (node.type == type && node.parentKey == null)
                   ParentOption(node.key, node.name),
             ],
-            submitLabel: 'Tambah',
-            onSubmit: (result) async => Navigator.pop(context, result),
+            onSubmit: (result) async => Navigator.pop(sheetContext, result),
           ),
         ),
       ),

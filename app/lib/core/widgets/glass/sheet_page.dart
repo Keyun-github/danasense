@@ -9,6 +9,10 @@ import '../content_width.dart';
 import '../route_title.dart';
 import '../solid/round_icon_button.dart';
 
+// (plan) 320 ms in, 260 ms out.
+const _enterDuration = Duration(milliseconds: 320);
+const _exitDuration = Duration(milliseconds: 260);
+
 /// The route page for a [SheetPage]. The page itself animates: it reads the
 /// route animation, so the transition here leaves the child as it is. With
 /// [reduceMotion] the sheet is in place at once.
@@ -19,35 +23,43 @@ Page<T> sheetPage<T>({
 }) => CustomTransitionPage<T>(
   key: key,
   opaque: true,
-  // (plan) 320 ms in, 260 ms out.
-  transitionDuration: reduceMotion
-      ? Duration.zero
-      : const Duration(milliseconds: 320),
-  reverseTransitionDuration: reduceMotion
-      ? Duration.zero
-      : const Duration(milliseconds: 260),
+  transitionDuration: reduceMotion ? Duration.zero : _enterDuration,
+  reverseTransitionDuration: reduceMotion ? Duration.zero : _exitDuration,
   transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
   child: child,
 );
 
+/// The same route as [sheetPage], for [Navigator.push]: a page cannot be
+/// pushed imperatively.
+Route<T> sheetRoute<T>({required bool reduceMotion, required Widget child}) =>
+    PageRouteBuilder<T>(
+      transitionDuration: reduceMotion ? Duration.zero : _enterDuration,
+      reverseTransitionDuration: reduceMotion ? Duration.zero : _exitDuration,
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+    );
+
 /// A form page drawn as a sheet (spec §7 item 9): it slides up over the
-/// dimmed canvas, with ✕ ("Batal"), the title, [actions] and "Simpan" in its
-/// header and [body] scrolling below. No blur: nothing moves behind it.
+/// dimmed canvas, with ✕ ("Batal"), the title, [actions] and the [saveLabel]
+/// button in its header and [body] scrolling below. No blur: nothing moves behind it.
 class SheetPage extends StatelessWidget {
   const SheetPage({
     super.key,
     required this.title,
     required this.onSave,
+    this.saveLabel = 'Simpan',
     this.actions = const [],
     required this.body,
   });
 
   final String title;
 
-  /// Null disables "Simpan".
+  /// Null disables the header button.
   final VoidCallback? onSave;
 
-  /// Shown before "Simpan".
+  /// The header button's text.
+  final String saveLabel;
+
+  /// Shown before the header button.
   final List<Widget> actions;
   final Widget body;
 
@@ -84,7 +96,12 @@ class SheetPage extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _SheetHeader(title: title, onSave: onSave, actions: actions),
+          _SheetHeader(
+            title: title,
+            onSave: onSave,
+            saveLabel: saveLabel,
+            actions: actions,
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + padding.bottom),
@@ -128,11 +145,13 @@ class _SheetHeader extends StatelessWidget {
   const _SheetHeader({
     required this.title,
     required this.onSave,
+    required this.saveLabel,
     required this.actions,
   });
 
   final String title;
   final VoidCallback? onSave;
+  final String saveLabel;
   final List<Widget> actions;
 
   @override
@@ -173,7 +192,7 @@ class _SheetHeader extends StatelessWidget {
                   minimumSize: const Size(0, 44),
                   textStyle: AppTypography.smallButton,
                 ),
-                child: const Text('Simpan'),
+                child: Text(saveLabel),
               ),
             ],
           ),

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/glass/sheet_page.dart';
 import '../application/categories_controller.dart';
 import '../domain/category.dart';
 import '../domain/category_tree.dart';
@@ -54,43 +54,33 @@ class CategoryFormScreen extends ConsumerWidget {
         if (c.archived && c.id == edited?.parentId) ParentOption(c.id, c.name),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(id == null ? 'Kategori baru' : 'Ubah kategori'),
-      ),
-      body: ContentWidth(
-        child: id != null && edited == null
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Kategori tidak ditemukan.',
-                  textAlign: TextAlign.center,
-                ),
-              )
-            : SingleChildScrollView(
-                // Edge to edge: keep Simpan clear of the system navigation bar.
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                child: CategoryForm(
-                  type: edited?.type ?? type ?? CategoryType.expense,
-                  initial: edited == null
-                      ? null
-                      : CategoryFormResult(
-                          name: edited.name,
-                          type: edited.type,
-                          parentKey: edited.parentId,
-                          icon: edited.icon ?? kDefaultCategoryIcon,
-                          color: edited.color ?? kCategoryColors.first,
-                        ),
-                  canHaveParent:
-                      id == null || !all.any((c) => c.parentId == id),
-                  parentOptionsFor: parentOptions,
-                  submitLabel: 'Simpan',
-                  onSubmit: save,
-                ),
-              ),
-      ),
+    final title = id == null ? 'Kategori baru' : 'Ubah kategori';
+    if (id != null && edited == null) {
+      return SheetPage(
+        title: title,
+        onSave: null,
+        body: const Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Kategori tidak ditemukan.', textAlign: TextAlign.center),
+        ),
+      );
+    }
+
+    return CategoryForm(
+      sheetTitle: title,
+      type: edited?.type ?? type ?? CategoryType.expense,
+      initial: edited == null
+          ? null
+          : CategoryFormResult(
+              name: edited.name,
+              type: edited.type,
+              parentKey: edited.parentId,
+              icon: edited.icon ?? kDefaultCategoryIcon,
+              color: edited.color ?? kCategoryColors.first,
+            ),
+      canHaveParent: id == null || !all.any((c) => c.parentId == id),
+      parentOptionsFor: parentOptions,
+      onSubmit: save,
     );
   }
 }

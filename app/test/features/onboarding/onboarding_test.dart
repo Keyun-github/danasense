@@ -155,6 +155,19 @@ void main() {
     expect(drafts.last.type, CategoryType.expense);
   });
 
+  testWidgets('cancelling the custom category adds nothing', (tester) async {
+    await start(tester);
+    await tapVisible(tester, find.text('Buat kategori sendiri'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nama kategori'),
+      'Kopi',
+    );
+    await tester.tap(find.byTooltip('Batal'));
+    await tester.pumpAndSettle();
+    expect(row('custom:1'), findsNothing);
+    expect(find.text('Pilih kategori'), findsOneWidget);
+  });
+
   testWidgets('a failed save explains why and keeps the ticks', (tester) async {
     const message = 'Tidak ada koneksi internet. Coba lagi.';
     await start(tester);

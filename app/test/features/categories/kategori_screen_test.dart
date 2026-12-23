@@ -1,5 +1,6 @@
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/core/widgets/glass/sheet_page.dart';
 import 'package:danasense/core/widgets/solid/grouped_section.dart';
 import 'package:danasense/core/widgets/solid/pill_segmented.dart';
 import 'package:danasense/features/categories/domain/category.dart';
@@ -159,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kategori baru'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Kategori baru'), findsOneWidget);
+    expect(find.widgetWithText(SheetPage, 'Kategori baru'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Nama kategori'),
@@ -186,7 +187,7 @@ void main() {
   }) async {
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Ubah kategori'), findsOneWidget);
+    expect(find.widgetWithText(SheetPage, 'Ubah kategori'), findsOneWidget);
     if (newParent != null) {
       await tester.tap(find.byKey(const Key('category-parent')));
       await tester.pumpAndSettle();
@@ -232,7 +233,7 @@ void main() {
     await tester.tap(find.text('Transportasi'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(AppBar, 'Ubah kategori'), findsOneWidget);
+    expect(find.widgetWithText(SheetPage, 'Ubah kategori'), findsOneWidget);
   });
 
   testWidgets('the type is a pill segmented', (tester) async {

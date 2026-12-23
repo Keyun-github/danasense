@@ -289,4 +289,65 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Isi lembar')).dy),
     );
   });
+
+  testWidgets('saveLabel replaces Simpan', (tester) async {
+    await pumpThemed(
+      tester,
+      const SheetPage(
+        title: 'Judul',
+        saveLabel: 'Tambah',
+        onSave: null,
+        body: Text('Isi lembar'),
+      ),
+    );
+    expect(find.widgetWithText(FilledButton, 'Tambah'), findsOneWidget);
+    expect(simpan, findsNothing);
+  });
+
+  /// Pushes a sheet with [sheetRoute] over a plain page; the future completes
+  /// with what the sheet pops.
+  Future<({Future<int?> result})> pushSheetRoute(
+    WidgetTester tester, {
+    bool reduceMotion = false,
+  }) async {
+    await pumpThemed(tester, const Text('Halaman awal'));
+    final result = Navigator.of(tester.element(find.text('Halaman awal'))).push(
+      sheetRoute<int>(
+        reduceMotion: reduceMotion,
+        child: Builder(
+          builder: (context) => SheetPage(
+            title: 'X',
+            onSave: () => Navigator.pop(context, 7),
+            body: const Text('Isi lembar'),
+          ),
+        ),
+      ),
+    );
+    return (result: result);
+  }
+
+  testWidgets('sheetRoute pushes the sheet and pops with a value', (
+    tester,
+  ) async {
+    final (:result) = await pushSheetRoute(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(sheet).top, greaterThan(54));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    expect(tester.getRect(sheet).top, 54);
+
+    await tester.tap(simpan);
+    await tester.pumpAndSettle();
+    expect(await result, 7);
+    expect(sheet, findsNothing);
+  });
+
+  testWidgets('sheetRoute with reduce motion: in place after one frame', (
+    tester,
+  ) async {
+    await pushSheetRoute(tester, reduceMotion: true);
+    await tester.pump();
+    expect(tester.getRect(sheet).top, 54);
+  });
 }

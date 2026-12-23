@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/theme/app_theme.dart';
+import 'package:danasense/core/widgets/glass/sheet_page.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/categories/presentation/category_form.dart';
 import 'package:danasense/features/categories/presentation/category_style.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/theme_harness.dart';
 
 void main() {
   final submit = find.widgetWithText(FilledButton, 'Simpan');
@@ -54,6 +58,31 @@ void main() {
               onSubmit: onSubmit ?? (result) async => results.add(result),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// The form as its route shows it: a sheet page.
+  Future<void> pumpSheet(
+    WidgetTester tester, {
+    String sheetTitle = 'Kategori baru',
+    bool allowTypeChoice = false,
+    Future<void> Function(CategoryFormResult)? onSubmit,
+    Size size = const Size(400, 800),
+  }) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: CategoryForm(
+          sheetTitle: sheetTitle,
+          type: CategoryType.expense,
+          allowTypeChoice: allowTypeChoice,
+          parentOptionsFor: (_) => const [],
+          onSubmit: onSubmit ?? (result) async => results.add(result),
         ),
       ),
     );
@@ -179,5 +208,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pesan uji'), findsOneWidget);
     expect(enabled(tester), isTrue);
+  });
+
+  testWidgets('sheet mode: Simpan in the header, the error above the first '
+      'cell', (tester) async {
+    await pumpSheet(
+      tester,
+      onSubmit: (_) async => throw const AppFailure('Pesan uji'),
+    );
+    expect(find.widgetWithText(SheetPage, 'Kategori baru'), findsOneWidget);
+    expect(submit, findsOneWidget);
+    expect(tester.getTopLeft(submit).dy, lessThan(tester.getTopLeft(name).dy));
+    expect(enabled(tester), isFalse);
+
+    await tester.enterText(name, 'Kopi');
+    await tester.pump();
+    expect(enabled(tester), isTrue);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    final error = find.byKey(const Key('category-form-error'));
+    expect(tester.getTopLeft(error).dy, lessThan(tester.getTopLeft(name).dy));
+    expect(enabled(tester), isTrue);
+  });
+
+  Color? fill(WidgetTester tester, String icon) => tester
+      .widget<Material>(
+        find.descendant(
+          of: find.byKey(Key('icon-$icon')),
+          matching: find.byType(Material),
+        ),
+      )
+      .color;
+
+  testWidgets('the picked icon uses the selected fill', (tester) async {
+    await pumpForm(tester);
+    await tester.tap(find.byKey(const Key('icon-local_cafe')));
+    await tester.pumpAndSettle();
+    expect(fill(tester, 'local_cafe'), AppColors.light.selected);
+    expect(fill(tester, 'restaurant'), AppColors.light.well);
+    expect(
+      tester.getSize(find.byKey(const Key('icon-local_cafe'))),
+      const Size.square(48),
+    );
+  });
+
+  Finder ring(String color) => find.descendant(
+    of: find.byKey(Key('color-$color')),
+    matching: find.byWidgetPredicate((widget) {
+      if (widget is! DecoratedBox) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration &&
+          decoration.shape == BoxShape.circle &&
+          decoration.border == Border.all(color: AppColors.light.ink, width: 2);
+    }),
+  );
+
+  testWidgets('the picked colour shows its ring', (tester) async {
+    await pumpForm(tester);
+    await tester.tap(find.byKey(const Key('color-#FB8C00')));
+    await tester.pumpAndSettle();
+    expect(ring('#FB8C00'), findsOneWidget);
+    expect(ring('#0B7A75'), findsNothing);
+    // A 32-dp circle, a 2-dp gap and the 2-dp ring.
+    expect(tester.getSize(ring('#FB8C00')), const Size.square(40));
+    expect(
+      tester.getSize(find.byKey(const Key('color-#FB8C00'))),
+      const Size.square(48),
+    );
+  });
+
+  testWidgets('the sheet header fits 360 dp at 200% text', (tester) async {
+    useTextScale(tester, 2);
+    await pumpSheet(tester, allowTypeChoice: true, size: const Size(360, 800));
+    expect(tester.takeException(), isNull);
+    expect(submit, findsOneWidget);
+    expect(find.byTooltip('Batal'), findsOneWidget);
   });
 }

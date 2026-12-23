@@ -139,9 +139,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.kategoriBaru,
-        builder: (context, state) => CategoryFormScreen(
-          type: CategoryType.values
-              .asNameMap()[state.uri.queryParameters['jenis']],
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: CategoryFormScreen(
+            type: CategoryType.values
+                .asNameMap()[state.uri.queryParameters['jenis']],
+          ),
         ),
       ),
       GoRoute(
@@ -150,8 +154,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '${Routes.kategori}/:id',
-        builder: (context, state) =>
-            CategoryFormScreen(categoryId: state.pathParameters['id']),
+        pageBuilder: (context, state) => sheetPage<void>(
+          key: state.pageKey,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          child: CategoryFormScreen(categoryId: state.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: Routes.transaksiBaru,
