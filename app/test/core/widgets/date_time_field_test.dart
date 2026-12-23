@@ -140,7 +140,6 @@ void main() {
                 controller: TextEditingController(text: '43.000'),
                 label: 'Jumlah',
                 borderless: borderless,
-                textAlign: borderless ? TextAlign.end : TextAlign.start,
               ),
             ),
           ),
@@ -154,21 +153,21 @@ void main() {
       expect(field.textAlign, TextAlign.start);
     });
 
-    testWidgets('borderless: a hint, no border, no fill, tabular figures', (
-      tester,
-    ) async {
+    testWidgets('borderless: the label stays, no border, no fill, tabular '
+        'figures', (tester) async {
       await pumpField(tester, borderless: true);
       final field = tester.widget<TextField>(find.byType(TextField));
       final decoration = field.decoration!;
-      expect(decoration.labelText, isNull);
-      expect(decoration.hintText, 'Jumlah');
+      expect(decoration.labelText, 'Jumlah');
+      expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+      expect(decoration.hintText, '0');
       expect(decoration.prefixText, 'Rp');
       expect(decoration.border, InputBorder.none);
       expect(decoration.enabledBorder, InputBorder.none);
       expect(decoration.focusedBorder, InputBorder.none);
       expect(decoration.filled, isFalse);
       expect(decoration.isDense, isTrue);
-      expect(field.textAlign, TextAlign.end);
+      expect(field.textAlign, TextAlign.start);
       expect(
         field.style!.fontFeatures,
         contains(const FontFeature.tabularFigures()),

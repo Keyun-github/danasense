@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
@@ -44,8 +45,9 @@ class LineInput {
 }
 
 /// Edits one line, in place inside a form cell (spec §8.6): the description
-/// and the amount on top, the category below. Key it by its [line], so that
-/// removing another line does not move text between them.
+/// and the amount on top, each in a box of its own (under each other at large
+/// text sizes), the category below. Key it by its [line], so that removing another line does not move
+/// text between them.
 class LineEditor extends StatelessWidget {
   const LineEditor({
     super.key,
@@ -70,8 +72,44 @@ class LineEditor extends StatelessWidget {
   /// Null while this is the only line.
   final VoidCallback? onRemove;
 
-  static const _descriptionHint = 'Deskripsi (opsional)';
-  static const _amountHint = 'Jumlah';
+  /// Room for "Rp1.250.000.000" at the normal text size.
+  static const _amountWidth = 140.0;
+  static const _minDescriptionWidth = 88.0;
+  static const _gap = 8.0;
+
+  Widget _descriptionField() => FieldBox(
+    child: TextField(
+      key: Key('line-description-$index'),
+      controller: line.description,
+      maxLength: 80,
+      textCapitalization: TextCapitalization.sentences,
+      style: AppTypography.body,
+      decoration:
+          cellFieldDecoration(
+            hintText: 'Opsional',
+            isDense: true,
+            contentPadding: fieldBoxPadding,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ).copyWith(
+            // Screen readers skip the hint, so the label says it for them.
+            label: const Text(
+              'Deskripsi',
+              semanticsLabel: 'Deskripsi (opsional)',
+            ),
+            counterText: '',
+          ),
+    ),
+  );
+
+  Widget _amountField() => FieldBox(
+    child: RupiahField(
+      key: Key('line-amount-$index'),
+      controller: line.amount,
+      label: 'Jumlah',
+      borderless: true,
+      onChanged: (_) => onChanged(),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -80,48 +118,42 @@ class LineEditor extends StatelessWidget {
     final categoryId = categories.any((choice) => choice.value == chosen)
         ? chosen
         : null;
+    final textSize = AppTypography.body.fontSize!;
+    final scale = MediaQuery.textScalerOf(context).scale(textSize) / textSize;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 4, 2),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 4, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _NamedOnceFilled(
-                  controller: line.description,
-                  name: _descriptionHint,
-                  child: TextField(
-                    key: Key('line-description-$index'),
-                    controller: line.description,
-                    maxLength: 80,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: cellFieldDecoration(
-                      hintText: _descriptionHint,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    ).copyWith(counterText: ''),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 140,
-                child: _NamedOnceFilled(
-                  controller: line.amount,
-                  name: _amountHint,
-                  child: RupiahField(
-                    key: Key('line-amount-$index'),
-                    controller: line.amount,
-                    label: _amountHint,
-                    borderless: true,
-                    textAlign: TextAlign.end,
-                    onChanged: (_) => onChanged(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final full = constraints.maxWidth;
+                final inset = fieldBoxPadding.horizontal;
+                final amountWidth = scale * _amountWidth + inset;
+                final beside = full - _gap - amountWidth;
+                // Large text: the amount takes a row of its own rather than
+                // hide digits or leave the description no room.
+                final stacked = beside < scale * _minDescriptionWidth + inset;
+                // One Wrap for both, so a new text size moves the fields
+                // without losing the focus.
+                return Wrap(
+                  spacing: _gap,
+                  runSpacing: _gap,
+                  children: [
+                    SizedBox(
+                      width: stacked ? full : beside,
+                      child: _descriptionField(),
+                    ),
+                    SizedBox(
+                      width: stacked ? full : amountWidth,
+                      child: _amountField(),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
           Row(
             children: [
@@ -153,32 +185,6 @@ class LineEditor extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Keeps the name of a hint-only field for screen readers. The hint names the
-/// field while it is empty, but once text is typed the hint fades out and
-/// leaves the semantics tree; from then on [name] labels the field instead, so
-/// the name is read once in either state.
-class _NamedOnceFilled extends StatelessWidget {
-  const _NamedOnceFilled({
-    required this.controller,
-    required this.name,
-    required this.child,
-  });
-
-  final TextEditingController controller;
-  final String name;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, child) =>
-          Semantics(label: controller.text.isEmpty ? null : name, child: child),
-      child: child,
     );
   }
 }

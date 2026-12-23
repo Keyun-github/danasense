@@ -570,22 +570,12 @@ void main() {
     );
     final amount = rectOf(tester, find.byKey(const Key('line-amount-0')));
     final category = rectOf(tester, find.byKey(const Key('line-category-0')));
-    expect(description.right, lessThanOrEqualTo(amount.left));
-    expect(amount.width, 140);
+    expect(description.right, lessThan(amount.left));
     expect(category.top, greaterThanOrEqualTo(description.bottom));
     expect(category.top, greaterThanOrEqualTo(amount.bottom));
-    expect(find.text('Deskripsi (opsional)'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const Key('line-amount-0')),
-              matching: find.byType(TextField),
-            ),
-          )
-          .textAlign,
-      TextAlign.end,
-    );
+    expect(inside('line-description-0', 'Deskripsi'), findsOneWidget);
+    expect(inside('line-description-0', 'Opsional'), findsOneWidget);
+    expect(inside('line-amount-0', 'Jumlah'), findsOneWidget);
     expect(find.byIcon(Icons.category_outlined), findsOneWidget);
 
     await choose(tester, 'line-category-0', 'Makan');
@@ -601,7 +591,7 @@ void main() {
       of: find.byKey(Key(key)),
       matching: find.byType(EditableText),
     );
-    // Empty: the hint names each field, once.
+    // Empty: the label names each field, once.
     expect(
       tester.getSemantics(field('line-description-0')),
       isSemantics(label: 'Deskripsi (opsional)', value: '', isTextField: true),
@@ -613,7 +603,7 @@ void main() {
 
     await enter(tester, 'line-amount-0', '25000');
     await enter(tester, 'line-description-0', 'Nasi');
-    // Past the hint's fade-out, which drops the hint from semantics.
+    // Past the hint's fade-out.
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(field('line-amount-0')),

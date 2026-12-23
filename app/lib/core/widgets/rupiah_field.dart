@@ -12,18 +12,16 @@ class RupiahField extends StatelessWidget {
     required this.label,
     this.onChanged,
     this.borderless = false,
-    this.textAlign = TextAlign.start,
   });
 
   final TextEditingController controller;
 
-  /// The floating label, or the hint when [borderless].
+  /// The floating label; always at the top when [borderless].
   final String label;
   final ValueChanged<String>? onChanged;
 
-  /// For inside a form cell: no border, no fill, compact, tabular figures.
+  /// For inside a [FieldBox]: no border, no fill, compact, tabular figures.
   final bool borderless;
-  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) {
@@ -31,15 +29,15 @@ class RupiahField extends StatelessWidget {
       controller: controller,
       keyboardType: TextInputType.number,
       inputFormatters: [RupiahInputFormatter()],
-      textAlign: textAlign,
       style: borderless ? AppTypography.money(AppTypography.body) : null,
       decoration: borderless
           ? cellFieldDecoration(
-              hintText: label,
+              labelText: label,
+              hintText: '0',
               prefixText: 'Rp',
               isDense: true,
-              // (plan) Keeps the field a 50-dp touch target.
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              contentPadding: fieldBoxPadding,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
             )
           : InputDecoration(
               labelText: label,

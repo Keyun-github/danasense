@@ -41,6 +41,31 @@ class FormCell extends StatelessWidget {
   }
 }
 
+/// The space around the text of a field in a [FieldBox].
+const EdgeInsets fieldBoxPadding = EdgeInsets.fromLTRB(10, 8, 10, 8);
+
+/// A box for one field of several that share a [FormCell], so that it is plain
+/// where each one starts and ends. The field inside draws no border of its own:
+/// use [cellFieldDecoration].
+class FieldBox extends StatelessWidget {
+  const FieldBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return SolidSurface(
+      color: colors.canvas,
+      borderColor: colors.chipBorder,
+      shape: const RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// A text field inside a [FormCell] has neither border nor fill: the cell is
 /// its background. Every border state is cleared, because the theme's
 /// outlined borders would float the label onto the cell's edge.
@@ -52,6 +77,7 @@ InputDecoration cellFieldDecoration({
   String? counterText,
   bool isDense = false,
   EdgeInsetsGeometry? contentPadding,
+  FloatingLabelBehavior? floatingLabelBehavior,
 }) => InputDecoration(
   labelText: labelText,
   hintText: hintText,
@@ -67,4 +93,5 @@ InputDecoration cellFieldDecoration({
   filled: false,
   isDense: isDense,
   contentPadding: contentPadding,
+  floatingLabelBehavior: floatingLabelBehavior,
 );

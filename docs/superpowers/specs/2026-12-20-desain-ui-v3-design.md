@@ -439,8 +439,11 @@ Semua aturan validasi dan pesan error tetap.
 
 **Baris rincian tetap diisi langsung di tempat.** Tidak ada lembar editor terpisah dan tidak ada
 ketukan tambahan. Setiap baris adalah satu blok ringkas di dalam sel:
-- atas: deskripsi di kiri (isian tanpa bingkai, placeholder "Deskripsi (opsional)") dan jumlah di
-  kanan (isian tanpa bingkai, rata kanan, angka tabular);
+- atas: deskripsi di kiri dan jumlah di kanan, masing-masing dalam kotak isian sendiri (warna
+  canvas, garis tepi 1 dp, radius 14) dengan label kecil yang selalu terlihat ("Deskripsi" dengan
+  placeholder "Opsional", dan "Jumlah" dengan "Rp" tepat di depan angka, angka tabular). Pada teks
+  besar kedua kotak bersusun ke bawah (diubah 2026-12-23 atas permintaan user: dua isian tanpa
+  bingkai dalam satu sel membingungkan);
 - bawah: pemilih kategori sebagai baris kecil berwarna ink2 dengan ikon kategori;
 - tombol hapus baris (tooltip "Hapus baris") muncul dengan aturan yang sama seperti sekarang.
 
