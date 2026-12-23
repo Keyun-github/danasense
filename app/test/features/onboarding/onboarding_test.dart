@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/widgets/content_width.dart';
 import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
+import 'package:danasense/core/widgets/solid/round_icon_button.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/categories/presentation/category_selection_list.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -210,6 +211,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih kategori'), findsOneWidget);
     expect(wallets.calls, ['create:BCA']);
+  });
+
+  testWidgets('both steps show a large title and a round Keluar button', (
+    tester,
+  ) async {
+    wallets = FakeWalletRepository();
+    await start(tester);
+
+    void expectStep(String title) {
+      expect(find.widgetWithText(LargeTitleScaffold, title), findsOneWidget);
+      expect(find.byTooltip('Keluar'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('sign-out')),
+          matching: find.byType(RoundIconButton),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.text(title)),
+        isSemantics(isHeader: true, namesRoute: true),
+      );
+    }
+
+    expectStep('Buat dompet pertama');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nama dompet'),
+      'BCA',
+    );
+    await tester.pump();
+    await tapVisible(tester, saveWallet);
+    expectStep('Pilih kategori');
+  });
+
+  testWidgets('the wallet step scrolls Simpan & lanjut into view above the '
+      'keyboard', (tester) async {
+    wallets = FakeWalletRepository();
+    await start(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nama dompet'),
+      'BCA',
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    // Hidden behind the keyboard until the page scrolls.
+    expect(tester.getRect(saveWallet).bottom, greaterThan(500));
+
+    await tester.ensureVisible(saveWallet);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(saveWallet).bottom, lessThanOrEqualTo(500));
   });
 
   testWidgets('both steps allow signing out', (tester) async {

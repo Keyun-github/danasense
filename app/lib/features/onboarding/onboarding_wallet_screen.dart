@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/widgets/content_width.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/widgets/glass/large_title_scaffold.dart';
 import '../auth/presentation/sign_out_button.dart';
 import '../wallets/application/wallets_controller.dart';
 import '../wallets/presentation/wallet_form.dart';
@@ -12,35 +14,31 @@ class OnboardingWalletScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Buat dompet pertama'),
-        actions: const [SignOutButton()],
-      ),
-      body: ContentWidth(
-        child: SingleChildScrollView(
-          // Edge to edge: keep Simpan clear of the system navigation bar.
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  'Dompet adalah tempat uangmu: rekening bank, e-wallet, atau '
-                  'tunai. Kamu bisa menambah dompet lain nanti.',
-                ),
+    return LargeTitleScaffold(
+      title: 'Buat dompet pertama',
+      actions: const [SignOutButton()],
+      namesRoute: true,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Text(
+              'Dompet adalah tempat uangmu: rekening bank, e-wallet, atau '
+              'tunai. Kamu bisa menambah dompet lain nanti.',
+              style: AppTypography.body.copyWith(
+                color: AppColors.of(context).ink2,
               ),
-              WalletForm(
-                submitLabel: 'Simpan & lanjut',
-                onSubmit: (draft) =>
-                    ref.read(walletsProvider.notifier).create(draft),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        SliverToBoxAdapter(
+          child: WalletForm(
+            submitLabel: 'Simpan & lanjut',
+            onSubmit: (draft) =>
+                ref.read(walletsProvider.notifier).create(draft),
+          ),
+        ),
+      ],
     );
   }
 }
