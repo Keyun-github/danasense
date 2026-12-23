@@ -35,6 +35,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Mode desktop / layar lebar (2026-12-19) | Ditunda sampai setelah v1 (Fase 6), hanya untuk melihat catatan keuangan dan grafik pengeluaran bulan ini per kategori; bentuk (web/desktop) diputuskan nanti. Mulai Fase 3, isi layar dibatasi lebar maksimum ±720 dp |
 | — | Simpan ulang transaksi (2026-12-20) | Tidak boleh mencatat dua kali: aplikasi mengirim ID transaksi (`p_id`) dan database memperbarui transaksi yang sudah ada |
 | — | Tampilan (2026-12-20) | Desain v3: latar polos, kartu putih padat, kartu saldo hitam dengan tombol Tambah hijau, Plus Jakarta Sans, pil hitam untuk pilihan aktif, kaca hanya di lapisan navigasi; terang/gelap ikut HP; nominal pengeluaran merah (2026-12-21). Lihat `docs/superpowers/specs/2026-12-20-desain-ui-v3-design.md` |
+| — | Ikon aplikasi (2026-12-23) | Dompet putih dengan kartu hijau di atas hitam, tanpa simbol mata uang dan tanpa huruf; ada versi satu warna untuk ikon bertema Android 13+. Hanya ikon peluncur Android; ikon di dalam aplikasi tidak diubah |
 
 D2, D6, D8 belum dijawab.
 
