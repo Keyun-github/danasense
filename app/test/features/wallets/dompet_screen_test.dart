@@ -1,17 +1,16 @@
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
-import 'package:danasense/core/theme/app_typography.dart';
 import 'package:danasense/core/widgets/glass/sheet_page.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
+import '../../helpers/real_font.dart';
 import '../../helpers/theme_harness.dart';
 
 void main() {
@@ -360,24 +359,7 @@ void main() {
   // these measure with the real one. A loaded font stays loaded, so the group
   // comes last.
   group('with the app font at 360 dp', () {
-    setUpAll(() async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final loader = FontLoader(AppTypography.family);
-      for (final weight in [
-        'Regular',
-        'Medium',
-        'SemiBold',
-        'Bold',
-        'ExtraBold',
-      ]) {
-        loader.addFont(
-          rootBundle.load(
-            'assets/fonts/plus_jakarta_sans/PlusJakartaSans-$weight.ttf',
-          ),
-        );
-      }
-      await loader.load();
-    });
+    setUpAll(loadAppFont);
 
     testWidgets('"Dompet utama" and the name are not cut off', (tester) async {
       await pumpApp(

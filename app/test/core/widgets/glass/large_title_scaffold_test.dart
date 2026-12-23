@@ -1,13 +1,12 @@
 import 'package:danasense/core/theme/app_colors.dart';
-import 'package:danasense/core/theme/app_typography.dart';
 import 'package:danasense/core/widgets/solid/round_icon_button.dart';
 import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart'
-    show FontLoader, SystemUiOverlayStyle, rootBundle;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/real_font.dart';
 import '../../../helpers/theme_harness.dart';
 
 Widget page({String title = 'Riwayat'}) => LargeTitleScaffold(
@@ -285,44 +284,10 @@ void main() {
   // these measure with the real one. A loaded font stays loaded, so the group
   // comes last.
   group('with the app font at 360 dp', () {
-    setUpAll(() async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final loader = FontLoader(AppTypography.family);
-      for (final weight in [
-        'Regular',
-        'Medium',
-        'SemiBold',
-        'Bold',
-        'ExtraBold',
-      ]) {
-        loader.addFont(
-          rootBundle.load(
-            'assets/fonts/plus_jakarta_sans/PlusJakartaSans-$weight.ttf',
-          ),
-        );
-      }
-      await loader.load();
-    });
+    setUpAll(loadAppFont);
 
     RenderParagraph paragraph(WidgetTester tester, String title) =>
         tester.renderObject<RenderParagraph>(find.text(title));
-
-    /// Each word shown starts and ends on the same line. A word cut off by the
-    /// ellipsis has no boxes; [shown] says how many words must be on screen.
-    void expectWholeWords(WidgetTester tester, String title, {int? shown}) {
-      final text = paragraph(tester, title);
-      final words = RegExp(r'\S+').allMatches(title).toList();
-      for (final word in words.take(shown ?? words.length)) {
-        List<TextBox> boxes(int offset) => text.getBoxesForSelection(
-          TextSelection(baseOffset: offset, extentOffset: offset + 1),
-        );
-        final first = boxes(word.start);
-        final last = boxes(word.end - 1);
-        expect(first, isNotEmpty, reason: '${word[0]} is cut off');
-        expect(last, isNotEmpty, reason: '${word[0]} is cut off');
-        expect(last.first.top, first.first.top, reason: '${word[0]} is split');
-      }
-    }
 
     Future<void> pumpTitle(
       WidgetTester tester,
