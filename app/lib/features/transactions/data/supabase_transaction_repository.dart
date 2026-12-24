@@ -35,14 +35,6 @@ class SupabaseTransactionRepository implements TransactionRepository {
       });
 
   @override
-  Future<int> expenseTotalBetween(DateTime from, DateTime to) => guardDb(
-    () async => await _client.rpc<int>(
-      'expense_total_between',
-      params: {'p_from': toDbTimestamp(from), 'p_to': toDbTimestamp(to)},
-    ),
-  );
-
-  @override
   Future<void> create(String id, TransactionDraft draft) => guardDb(
     () => _client.rpc<void>(
       'create_transaction_with_lines',

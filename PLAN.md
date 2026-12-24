@@ -64,7 +64,7 @@ Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ke
 - `image_picker` — pilih dari galeri
 - `flutter_image_compress` — kompres gambar sebelum upload
 - Menu Bagikan (Android) — penghubung kecil buatan sendiri di `MainActivity.kt`, bukan paket `receive_sharing_intent`: foto langsung ke memori, tanpa salinan dan tanpa log (diubah 2026-12-23)
-- `fl_chart` — grafik laporan
+- Grafik laporan digambar dengan kotak biasa dari Flutter, tanpa `fl_chart`: hanya ada batang mendatar dan enam batang tegak (diubah 2026-12-24)
 - `intl` — format Rupiah (`id_ID`) dan tanggal
 - `freezed` + `json_serializable` — model data
 - Test: `flutter_test`, `mocktail`
@@ -227,8 +227,7 @@ Aturan integritas (implementasikan sebagai trigger/constraint, plus validasi di 
 Views untuk laporan (security invoker):
 
 - `v_wallet_balances` — saldo per dompet = opening_balance + pemasukan − pengeluaran ± pindah dana.
-- `v_monthly_expense_by_category` — total per kategori per bulan, termasuk roll-up sub-kategori ke induk.
-- `v_budget_progress` — budget vs realisasi per kategori per bulan.
+- `v_monthly_expense_by_category` dan `v_budget_progress` tidak dibuat; diganti satu fungsi, lihat Aturan Fase 6 (diubah 2026-12-24).
 
 ### Aturan Fase 3 (ditambahkan 2026-12-19)
 
@@ -298,6 +297,14 @@ Diterapkan di `supabase/migrations/20261223090205_transfer_proofs.sql`; tes di `
 - `save_proof_transaction(p_id, p_extraction_id, p_type, p_wallet_id, p_to_wallet_id, p_category_id, p_occurred_at, p_amount, p_merchant_or_party, p_note, p_reference_no, p_fee_amount, p_fee_category_id, p_final) returns uuid` — mencatat bukti BCA atau QRIS (`source = 'bca_transfer'` atau `'qris'`), biaya adminnya sebagai pengeluaran terpisah, dan kategori tetapnya, lalu menandai extraction `saved`: semuanya atau tidak sama sekali. `p_amount` tidak termasuk biaya admin. Memanggil ulang dengan `p_id` yang sama mengganti seluruh catatan sebelumnya, juga bila jenisnya berubah atau biayanya dihapus.
 - Penolakan: `P0002` bila extraction tidak ada untuk pemanggil; `22023` bila argumen salah bentuk, jenisnya pemasukan (D8), atau QRIS dicatat sebagai pindah dana atau dengan biaya admin; `23505` bila nomor referensi sudah dipakai transaksi lain, bukti sudah dicatat dengan ID lain, atau `p_id` milik transaksi lain.
 - Nomor rekening penerima disimpan sebagai `••••` dan 4 digit terakhir (D6). Bukti yang dibaca sebelum Fase 5 ikut disamarkan oleh migrasi ini.
+
+### Aturan Fase 6 (ditambahkan 2026-12-24)
+
+Diterapkan di `supabase/migrations/20261224032244_budgets_and_reports.sql`; tes di `supabase/tests/database/reports.test.sql`.
+
+- `expense_by_category(p_bounds timestamptz[]) returns table (period int, category_id uuid, amount bigint)` — jumlah pengeluaran per kategori untuk setiap rentang di antara dua batas yang berurutan. Batas bulan dikirim aplikasi, supaya sama dengan Riwayat. Sub-kategori belum dijumlahkan ke induknya; itu dilakukan aplikasi.
+- Budget hanya untuk kategori pengeluaran induk, diisi tiap bulan. Penolakan: `DS501` bila kategorinya bukan pengeluaran induk; `DS502` bila kategorinya diarsipkan dan bulan itu belum punya budget. Budget yang sudah ada tetap bisa diubah.
+- Beranda mengambil total bulan ini dari fungsi yang sama dengan Laporan. `expense_total_between` tidak dipakai lagi oleh aplikasi baru, tetapi tetap ada untuk aplikasi versi lama.
 
 ## 7. Alur pengguna
 
@@ -454,7 +461,7 @@ Header `Authorization: Bearer <access token user>`.
 | Riwayat | Daftar transaksi, filter dompet/kategori/bulan, edit, hapus |
 | Kategori | Pohon induk > sub, buat/ubah/arsipkan, ikon & warna, urutan |
 | Dompet | Buat/ubah dompet, saldo awal, pindah dana manual |
-| Budget & Laporan | Budget per kategori per bulan; grafik pengeluaran per kategori dan tren bulanan |
+| Laporan | Dibuka dari kartu "Pengeluaran bulan ini" di Beranda. Budget per kategori induk per bulan; grafik pengeluaran per kategori dan tren 6 bulan |
 
 UI dalam Bahasa Indonesia. Format uang: `Rp25.000` (locale `id_ID`, tanpa desimal).
 
@@ -495,14 +502,16 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 
 ### Fase 5 — Bukti BCA & QRIS
 - [x] Tanya D2, D6, D8. (2026-12-23)
-- [ ] Dukungan tiga format BCA, deteksi duplikat via `reference_no`, pilihan pengeluaran vs pindah dana, biaya admin. (dibuat dan dipasang ke cloud 2026-12-24; belum diuji dengan bukti asli)
-- [ ] QRIS. (dibuat dan dipasang ke cloud 2026-12-24; belum diuji dengan bukti asli)
-- [ ] Terima gambar dari menu Bagikan (Android; penghubung sendiri, lihat Bagian 4). (lolos uji dengan data palsu di emulator 2026-12-23, login Google dicoba ulang 2026-12-24; belum diuji dengan bukti asli)
-- **Selesai jika**: semua bukti di dataset uji terbaca; bukti yang sama ditolak saat discan kedua kali.
+- [x] Dukungan tiga format BCA, deteksi duplikat via `reference_no`, pilihan pengeluaran vs pindah dana, biaya admin. (2026-12-24; diuji dengan bukti asli m-BCA: baca, simpan, biaya admin, dan penolakan scan kedua. myBCA dan KlikBCA belum diuji dengan bukti asli)
+- [ ] Nomor referensi m-BCA sering tidak terbaca: 3 dari 4 bukti asli yang discan 2026-12-24 pukul 10.00-10.03 kosong, padahal nomornya tercetak. Yang terbaca hanya bukti BI-FAST. Tanpa nomor itu, scan kedua hanya diberi peringatan, tidak ditolak. Perbaikannya di `prompt.ts` dan butuh contoh gambar asli di `tools/eval/dataset/`.
+- [x] QRIS. (dibuat dan dipasang ke cloud 2026-12-24; belum ada scan bukti asli)
+- [x] Terima gambar dari menu Bagikan (Android; penghubung sendiri, lihat Bagian 4). (2026-12-24)
+- [ ] Ukur akurasi dengan dataset uji berisi bukti asli. (belum ada contoh asli di dataset)
+- **Selesai jika**: semua bukti di dataset uji terbaca; bukti yang sama ditolak saat discan kedua kali. **Ditutup atas permintaan user 2026-12-24** dengan dua butir di atas masih terbuka.
 
 ### Fase 6 — Budget, laporan, rilis Android
-- [ ] Budget per kategori per bulan + progres.
-- [ ] Grafik (fl_chart): pengeluaran per kategori (bulan terpilih), tren 6 bulan.
+- [x] Budget per kategori induk per bulan + progres, termasuk "Salin dari bulan lalu". (2026-12-24; dipasang ke cloud dan dicoba user)
+- [x] Grafik: pengeluaran per kategori (bulan terpilih), tren 6 bulan. (2026-12-24; dicoba user)
 - [ ] Ekspor/backup sederhana (lihat Bagian 12).
 - [ ] Build rilis Android (APK atau Play Console internal testing).
 - **Selesai jika**: dipakai harian 2 minggu tanpa bug yang menghilangkan data.

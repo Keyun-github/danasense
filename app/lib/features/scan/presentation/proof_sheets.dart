@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
+import '../../../core/widgets/edit_sheet.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
 import '../../categories/domain/category.dart';
 import '../../transactions/presentation/form_parts.dart';
-import 'receipt_amount_sheets.dart';
 
 /// What the bank charged for a transfer; an amount of 0 is no fee.
 typedef AdminFee = ({int amount, String? categoryId});

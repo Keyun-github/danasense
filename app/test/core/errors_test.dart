@@ -29,6 +29,8 @@ const _copy = {
   'DS302': 'Pindah dana tidak boleh punya baris kategori.',
   'DS303': 'Jumlah harus lebih dari Rp0.',
   'DS304': 'Jenis transaksi tidak bisa diubah. Hapus lalu catat ulang.',
+  'DS501': 'Budget hanya bisa dipasang di kategori pengeluaran induk.',
+  'DS502': 'Kategori ini sudah diarsipkan, jadi tidak bisa diberi budget baru.',
   '22023': 'Data yang dikirim tidak lengkap. Periksa isian lalu coba lagi.',
   'P0002': 'Data tidak ditemukan. Mungkin sudah dihapus.',
   '23503': 'Data ini sudah dipakai, jadi tidak bisa dihapus. Arsipkan saja.',

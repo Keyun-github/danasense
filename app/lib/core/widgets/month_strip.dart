@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/dates.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/solid/solid_surface.dart';
+import '../dates.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
+import 'solid/solid_surface.dart';
 
 /// A horizontal strip of month chips from January 2000 to 12 months after
 /// [current]. The selected month is kept in view.

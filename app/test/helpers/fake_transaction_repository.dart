@@ -24,8 +24,10 @@ class FakeTransactionRepository implements TransactionRepository {
   /// The next write is saved, but its reply never arrives.
   bool loseNextReply = false;
 
-  /// [listBetween] and [expenseTotalBetween] throw these while they are set.
+  /// [listBetween] throws this while it is set.
   AppFailure? listError;
+
+  /// `FakeReportRepository`, which adds up [stored], throws this while it is set.
   AppFailure? expenseError;
 
   /// Writes wait on this while it is set.
@@ -58,15 +60,6 @@ class FakeTransactionRepository implements TransactionRepository {
     if (listError != null) throw listError!;
     return _between(from, to)
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-  }
-
-  @override
-  Future<int> expenseTotalBetween(DateTime from, DateTime to) async {
-    if (holdReads != null) await holdReads!.future;
-    if (expenseError != null) throw expenseError!;
-    return _between(from, to)
-        .where((t) => t.type == TransactionType.expense)
-        .fold<int>(0, (sum, t) => sum + t.totalAmount);
   }
 
   @override

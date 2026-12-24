@@ -1,5 +1,6 @@
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/features/budgets/domain/budget.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/wallets/domain/wallet.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
+import '../../helpers/fake_budget_repository.dart';
 import '../../helpers/fake_category_repository.dart';
 import '../../helpers/fake_transaction_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
@@ -18,6 +20,7 @@ void main() {
   late FakeWalletRepository wallets;
   late FakeCategoryRepository categories;
   late FakeTransactionRepository transactions;
+  late FakeBudgetRepository budgets;
   late DateTime now;
 
   setUp(() {
@@ -40,6 +43,7 @@ void main() {
         testCategory(id: 'c2', name: 'Gaji', type: CategoryType.income),
       ],
     );
+    budgets = FakeBudgetRepository();
     transactions = FakeTransactionRepository(
       initial: [
         testTransaction(),
@@ -76,6 +80,7 @@ void main() {
     wallets: wallets,
     categories: categories,
     transactions: transactions,
+    budgets: budgets,
     now: () => now,
     size: size,
   );
@@ -146,22 +151,21 @@ void main() {
     );
   });
 
-  testWidgets('tapping the month card opens Riwayat on this month', (
+  testWidgets('tapping the month card opens Laporan, and back returns', (
     tester,
   ) async {
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Riwayat')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('month-2026-10')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('tab-Beranda')));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Pengeluaran bulan ini'));
     await tester.pumpAndSettle();
+    expect(find.text('Laporan'), findsOneWidget);
     expect(
       tester.getSemantics(find.byKey(const ValueKey('month-2026-12'))),
       isSemantics(isSelected: true, isButton: true),
     );
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan'), findsNothing);
+    expect(find.text('Pengeluaran bulan ini'), findsOneWidget);
   });
 
   testWidgets('Kelola opens the Dompet tab', (tester) async {
@@ -189,6 +193,65 @@ void main() {
     await start(tester);
     expect(shown(tester, 'month-expense'), 'Rp35.000');
     expect(find.text('Desember 2026'), findsOneWidget);
+  });
+
+  void setBudget(int amount) => budgets.stored = [
+    Budget(categoryId: 'c1', month: DateTime(2026, 12), amount: amount),
+  ];
+
+  testWidgets('without a budget the month card has no bar', (tester) async {
+    await start(tester);
+    expect(find.byKey(const Key('budget-bar')), findsNothing);
+    expect(find.textContaining('budget'), findsNothing);
+  });
+
+  testWidgets('the month card shows what is left of the budget', (
+    tester,
+  ) async {
+    setBudget(100000);
+    await start(tester);
+    expect(shown(tester, 'month-expense'), 'Rp35.000');
+    expect(find.text('Sisa budget Rp65.000'), findsOneWidget);
+    expect(find.byKey(const Key('budget-bar')), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+  });
+
+  testWidgets('over the budget: an icon and words, not only red', (
+    tester,
+  ) async {
+    setBudget(30000);
+    await start(tester);
+    expect(find.text('Lewat budget Rp5.000'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('a month without spending still shows its budget', (
+    tester,
+  ) async {
+    setBudget(100000);
+    transactions.stored = [];
+    await start(tester);
+    expect(shown(tester, 'month-expense'), 'Rp0');
+    expect(find.text('Sisa budget Rp100.000'), findsOneWidget);
+  });
+
+  testWidgets('a new expense lowers what is left of the budget', (
+    tester,
+  ) async {
+    setBudget(100000);
+    await start(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Tambah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('line-category-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Makan').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('line-amount-0')), '15000');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await tester.pumpAndSettle();
+    expect(shown(tester, 'month-expense'), 'Rp50.000');
+    expect(find.text('Sisa budget Rp50.000'), findsOneWidget);
   });
 
   testWidgets('a new expense shows up here and in Dompet', (tester) async {

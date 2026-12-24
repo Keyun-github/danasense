@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
 import '../../../core/dates.dart';
+import '../../../core/settled.dart';
 import '../../auth/application/current_user.dart';
+import '../../reports/application/report_data.dart';
 import '../../wallets/application/wallets_controller.dart';
 import '../data/transaction_repository.dart';
 import '../domain/transaction.dart';
@@ -35,26 +37,12 @@ final monthTransactionsProvider = FutureProvider.autoDispose
       return repository.listBetween(from, to);
     });
 
-/// The month travels with its total, so a label can never name another month.
-typedef MonthExpense = ({DateTime month, int total});
-
-/// Total spending of the current month.
-final monthExpenseProvider = FutureProvider.autoDispose<MonthExpense>((
-  ref,
-) async {
-  final repository = ref.watch(transactionRepositoryProvider);
-  final month = monthOf(ref.watch(clockProvider)());
-  if (ref.watch(currentUserIdProvider) == null) return (month: month, total: 0);
-  final (:from, :to) = monthRange(month);
-  return (month: month, total: await repository.expenseTotalBetween(from, to));
-});
-
 final transactionActionsProvider = Provider<TransactionActions>(
   TransactionActions._,
 );
 
-/// Every write to a transaction. Balances, the month total and Riwayat are up
-/// to date when a write completes.
+/// Every write to a transaction. Balances, the report of this month and Riwayat
+/// are up to date when a write completes.
 class TransactionActions {
   const TransactionActions._(this._ref);
 
@@ -88,24 +76,22 @@ class TransactionActions {
     await write();
     _ref.invalidate(walletsProvider);
     await Future.wait([
-      _settled(_ref.read(walletsProvider.future)),
+      settled(_ref.read(walletsProvider.future)),
       _reloadTransactions(),
     ]);
   }
 
   Future<void> _reloadTransactions() async {
     _ref
-      ..invalidate(monthExpenseProvider)
+      ..invalidate(currentMonthProvider)
+      ..invalidate(reportDataProvider)
       ..invalidate(monthTransactionsProvider);
     final month = _ref.read(historyMonthProvider);
     await Future.wait([
-      _settled(_ref.read(monthExpenseProvider.future)),
-      _settled(_ref.read(monthTransactionsProvider(month).future)),
+      settled(
+        _ref.read(reportDataProvider(_ref.read(currentMonthProvider)).future),
+      ),
+      settled(_ref.read(monthTransactionsProvider(month).future)),
     ]);
   }
-
-  /// Waits without failing, and not for long: the write is saved, and a failed
-  /// or slow reload stays in its provider for the screen to show.
-  Future<void> _settled(Future<Object?> future) =>
-      future.timeout(const Duration(seconds: 10)).then((_) {}, onError: (_) {});
 }

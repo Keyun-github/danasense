@@ -12,6 +12,7 @@ import '../features/categories/presentation/template_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_category_screen.dart';
 import '../features/onboarding/onboarding_wallet_screen.dart';
+import '../features/reports/presentation/laporan_screen.dart';
 import '../features/scan/presentation/scan_screen.dart';
 import '../features/transactions/presentation/riwayat_screen.dart';
 import '../features/transactions/presentation/transaction_form_screen.dart';
@@ -35,6 +36,7 @@ abstract final class Routes {
   static const kategoriTemplate = '/kategori/template';
   static const transaksiBaru = '/transaksi/baru';
   static const scan = '/scan';
+  static const laporan = '/laporan';
 
   static String dompetUbah(String id) => '$dompet/$id';
   static String kategoriUbah(String id) => '$kategori/$id';
@@ -164,6 +166,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           reduceMotion: MediaQuery.disableAnimationsOf(context),
           child: CategoryFormScreen(categoryId: state.pathParameters['id']),
         ),
+      ),
+      GoRoute(
+        path: Routes.laporan,
+        builder: (context, state) => const LaporanScreen(),
       ),
       GoRoute(
         path: Routes.scan,

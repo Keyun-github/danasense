@@ -1,7 +1,9 @@
 import 'package:danasense/app/app.dart';
 import 'package:danasense/core/clock.dart';
 import 'package:danasense/features/auth/data/auth_repository.dart';
+import 'package:danasense/features/budgets/data/budget_repository.dart';
 import 'package:danasense/features/categories/data/category_repository.dart';
+import 'package:danasense/features/reports/data/report_repository.dart';
 import 'package:danasense/features/scan/data/receipt_photo_source.dart';
 import 'package:danasense/features/scan/data/scan_repository.dart';
 import 'package:danasense/features/scan/data/shared_photo_source.dart';
@@ -13,21 +15,25 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_auth_repository.dart';
+import 'fake_budget_repository.dart';
 import 'fake_category_repository.dart';
 import 'fake_photo_source.dart';
+import 'fake_report_repository.dart';
 import 'fake_scan_repository.dart';
 import 'fake_shared_photo_source.dart';
 import 'fake_transaction_repository.dart';
 import 'fake_wallet_repository.dart';
 
 /// Runs the whole app on fakes. Signed in unless [auth] says otherwise. The
-/// clock stands at 19 Dec 2026, 14.05 unless [now] says otherwise.
+/// clock stands at 19 Dec 2026, 14.05 unless [now] says otherwise. The reports
+/// add up [transactions].
 Future<void> pumpApp(
   WidgetTester tester, {
   FakeAuthRepository? auth,
   FakeWalletRepository? wallets,
   FakeCategoryRepository? categories,
   FakeTransactionRepository? transactions,
+  FakeBudgetRepository? budgets,
   FakeScanRepository? scans,
   FakePhotoSource? photos,
   FakeSharedPhotoSource? shared,
@@ -39,6 +45,7 @@ Future<void> pumpApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
+  final spending = transactions ?? FakeTransactionRepository();
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
@@ -52,8 +59,12 @@ Future<void> pumpApp(
         categoryRepositoryProvider.overrideWithValue(
           categories ?? FakeCategoryRepository(),
         ),
-        transactionRepositoryProvider.overrideWithValue(
-          transactions ?? FakeTransactionRepository(),
+        transactionRepositoryProvider.overrideWithValue(spending),
+        reportRepositoryProvider.overrideWithValue(
+          FakeReportRepository(spending),
+        ),
+        budgetRepositoryProvider.overrideWithValue(
+          budgets ?? FakeBudgetRepository(),
         ),
         scanRepositoryProvider.overrideWithValue(scans ?? FakeScanRepository()),
         receiptPhotoSourceProvider.overrideWithValue(

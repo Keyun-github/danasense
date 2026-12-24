@@ -9,8 +9,12 @@ import 'app/app.dart';
 import 'app/config.dart';
 import 'core/theme/font_licenses.dart';
 import 'features/auth/data/auth_repository.dart';
+import 'features/budgets/data/budget_repository.dart';
+import 'features/budgets/data/supabase_budget_repository.dart';
 import 'features/categories/data/category_repository.dart';
 import 'features/categories/data/supabase_category_repository.dart';
+import 'features/reports/data/report_repository.dart';
+import 'features/reports/data/supabase_report_repository.dart';
 import 'features/scan/data/device_photo_source.dart';
 import 'features/scan/data/receipt_photo_source.dart';
 import 'features/scan/data/scan_repository.dart';
@@ -62,6 +66,12 @@ Future<void> main() async {
         ),
         transactionRepositoryProvider.overrideWithValue(
           SupabaseTransactionRepository(client),
+        ),
+        budgetRepositoryProvider.overrideWithValue(
+          SupabaseBudgetRepository(client),
+        ),
+        reportRepositoryProvider.overrideWithValue(
+          SupabaseReportRepository(client),
         ),
         scanRepositoryProvider.overrideWithValue(
           SupabaseScanRepository(client),

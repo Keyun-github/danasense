@@ -4,6 +4,7 @@ import '../../../core/money.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
+import '../../../core/widgets/edit_sheet.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/signed_rupiah_field.dart';
 import '../../../core/widgets/solid/form_cell.dart';
@@ -12,7 +13,6 @@ import '../../transactions/presentation/form_parts.dart';
 import '../domain/quantity.dart';
 import '../domain/receipt_draft.dart';
 import '../domain/scan_result.dart';
-import 'receipt_amount_sheets.dart';
 
 /// What the user did in the sheet of an item.
 sealed class ItemEdit {

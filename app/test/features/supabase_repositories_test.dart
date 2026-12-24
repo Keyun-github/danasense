@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:danasense/core/dates.dart';
 import 'package:danasense/core/errors.dart';
+import 'package:danasense/features/budgets/data/supabase_budget_repository.dart';
+import 'package:danasense/features/budgets/domain/budget.dart';
 import 'package:danasense/features/categories/data/supabase_category_repository.dart';
+import 'package:danasense/features/reports/data/supabase_report_repository.dart';
 import 'package:danasense/features/transactions/data/supabase_transaction_repository.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
 import 'package:danasense/features/transactions/domain/transaction_draft.dart';
@@ -238,18 +241,101 @@ void main() {
     expect(jsonDecode(requests[1].body), draft.toUpdateParams('t1'));
   });
 
-  test('transactions: the expense total comes from the database', () async {
-    respond = () => http.Response('63000', 200);
-    final from = DateTime(2026, 12);
-    final to = DateTime(2027);
-    expect(
-      await SupabaseTransactionRepository(client).expenseTotalBetween(from, to),
-      63000,
+  group('budgets', () {
+    final november = DateTime(2026, 11);
+    final december = DateTime(2026, 12);
+
+    test('reads the asked months', () async {
+      respond = () => http.Response(
+        jsonEncode([
+          {'category_id': 'c1', 'month': '2026-12-01', 'amount': 1500000},
+        ]),
+        200,
+      );
+      final budgets = await SupabaseBudgetRepository(client)
+          .listFor([november, december]);
+      expect(budgets, [
+        Budget(categoryId: 'c1', month: december, amount: 1500000),
+      ]);
+      expect(sent(requests.single), 'GET /rest/v1/budgets');
+      final query = requests.single.url.queryParameters;
+      expect(query['select'], 'category_id,month,amount');
+      expect(query['month']!.replaceAll('"', ''), 'in.(2026-11-01,2026-12-01)');
+    });
+
+    test('saving a budget is an upsert', () async {
+      await SupabaseBudgetRepository(client)
+          .save(Budget(categoryId: 'c1', month: december, amount: 1500000));
+      final request = requests.single;
+      expect(sent(request), 'POST /rest/v1/budgets');
+      expect(
+        request.url.queryParameters['on_conflict'],
+        'user_id,category_id,month',
+      );
+      expect(
+        request.headers['Prefer'],
+        contains('resolution=merge-duplicates'),
+      );
+      expect(jsonDecode(request.body), {
+        'category_id': 'c1',
+        'month': '2026-12-01',
+        'amount': 1500000,
+      });
+    });
+
+    test('copying leaves the ones that exist alone', () async {
+      await SupabaseBudgetRepository(client).addMissing([
+        Budget(categoryId: 'c1', month: december, amount: 1500000),
+        Budget(categoryId: 'c2', month: december, amount: 300000),
+      ]);
+      final request = requests.single;
+      final query = request.url.queryParameters;
+      expect(sent(request), 'POST /rest/v1/budgets');
+      expect(query['on_conflict'], 'user_id,category_id,month');
+      expect(
+        request.headers['Prefer'],
+        contains('resolution=ignore-duplicates'),
+      );
+      // The database fills in the user: no NULL may be sent for it.
+      expect(query['columns'], isNot(contains('user_id')));
+      expect(jsonDecode(request.body), [
+        {'category_id': 'c1', 'month': '2026-12-01', 'amount': 1500000},
+        {'category_id': 'c2', 'month': '2026-12-01', 'amount': 300000},
+      ]);
+    });
+
+    test('an empty copy sends nothing', () async {
+      await SupabaseBudgetRepository(client).addMissing([]);
+      expect(requests, isEmpty);
+    });
+
+    test('deletes one category of one month', () async {
+      await SupabaseBudgetRepository(client).delete('c1', december);
+      expect(sent(requests.single), 'DELETE /rest/v1/budgets');
+      final query = requests.single.url.queryParameters;
+      expect(query['category_id'], 'eq.c1');
+      expect(query['month'], 'eq.2026-12-01');
+    });
+  });
+
+  test('reports: sends the bounds and names the months', () async {
+    respond = () => http.Response(
+      jsonEncode([
+        {'period': 1, 'category_id': 'c1', 'amount': 1000},
+        {'period': 3, 'category_id': 'c2', 'amount': 25000},
+      ]),
+      200,
     );
-    expect(sent(requests.single), 'POST /rest/v1/rpc/expense_total_between');
+    final months = [for (var m = 10; m <= 12; m++) DateTime(2026, m)];
+    expect(await SupabaseReportRepository(client).expensesByCategory(months), [
+      (month: DateTime(2026, 10), categoryId: 'c1', amount: 1000),
+      (month: DateTime(2026, 12), categoryId: 'c2', amount: 25000),
+    ]);
+    expect(sent(requests.single), 'POST /rest/v1/rpc/expense_by_category');
     expect(jsonDecode(requests.single.body), {
-      'p_from': toDbTimestamp(from),
-      'p_to': toDbTimestamp(to),
+      'p_bounds': [
+        for (final month in [...months, DateTime(2027)]) toDbTimestamp(month),
+      ],
     });
   });
 

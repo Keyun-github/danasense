@@ -9,6 +9,8 @@ import '../../../core/errors.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/choice_field.dart';
+import '../../../core/widgets/month_strip.dart';
+import '../../../core/widgets/screen_message.dart';
 import '../../../core/widgets/solid/filter_menu_chip.dart';
 import '../../../core/widgets/solid/round_icon_button.dart';
 import '../../../core/widgets/solid/grouped_section.dart';
@@ -23,7 +25,6 @@ import '../../wallets/domain/wallet.dart';
 import '../application/transactions.dart';
 import '../domain/history.dart';
 import '../domain/transaction.dart';
-import 'month_strip.dart';
 
 /// The transactions of one month by day, filtered by wallet and category.
 class RiwayatScreen extends ConsumerStatefulWidget {
@@ -148,7 +149,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
     if (loaded.hasError && !loaded.isLoading) {
       return [
         SliverToBoxAdapter(
-          child: _Message(
+          child: ScreenMessage(
             AppFailure.from(loaded.error!).message,
             action: 'Coba lagi',
             onPressed: () => ref.invalidate(monthTransactionsProvider(month)),
@@ -168,7 +169,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
     if (all.isEmpty) {
       return [
         SliverToBoxAdapter(
-          child: _Message('Belum ada transaksi di ${formatMonth(month)}.'),
+          child: ScreenMessage('Belum ada transaksi di ${formatMonth(month)}.'),
         ),
       ];
     }
@@ -176,7 +177,7 @@ class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
     if (days.isEmpty) {
       return [
         SliverToBoxAdapter(
-          child: _Message(
+          child: ScreenMessage(
             'Tidak ada transaksi yang cocok dengan filter.',
             action: 'Hapus filter',
             onPressed: () => setState(() => _filter = const HistoryFilter()),
@@ -351,34 +352,6 @@ class _TransactionTile extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text, {this.action, this.onPressed});
-
-  final String text;
-  final String? action;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        spacing: 16,
-        children: [
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge!
-                .copyWith(color: AppColors.of(context).ink2),
-          ),
-          if (action != null)
-            OutlinedButton(onPressed: onPressed, child: Text(action!)),
-        ],
       ),
     );
   }

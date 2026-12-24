@@ -6,7 +6,7 @@ import 'package:danasense/core/widgets/glass/large_title_scaffold.dart';
 import 'package:danasense/features/categories/domain/category.dart';
 import 'package:danasense/features/transactions/application/transactions.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
-import 'package:danasense/features/transactions/presentation/month_strip.dart';
+import 'package:danasense/core/widgets/month_strip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

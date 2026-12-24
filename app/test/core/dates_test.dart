@@ -62,6 +62,11 @@ void main() {
     expect(formatDay(DateTime(2026, 12, 31), today: DateTime(2027)), 'Kemarin');
   });
 
+  test('toDbDate is the calendar day, whatever the time zone', () {
+    expect(toDbDate(DateTime(2026, 12)), '2026-12-01');
+    expect(toDbDate(DateTime(2027, 1, 9)), '2027-01-09');
+  });
+
   test('short month names', () {
     expect(
       [for (var m = 1; m <= 12; m++) shortMonthName(m)],

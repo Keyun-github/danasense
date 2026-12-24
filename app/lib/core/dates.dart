@@ -67,5 +67,8 @@ String formatDay(DateTime day, {required DateTime today}) {
 String jakartaMinute(DateTime t) =>
     t.toUtc().add(const Duration(hours: 7)).toIso8601String().substring(0, 16);
 
+/// `2026-12-01`, a Postgres `date`. No time zone is applied.
+String toDbDate(DateTime day) => DateFormat('yyyy-MM-dd').format(day);
+
 /// UTC ISO-8601 ending in `Z`, as the database expects.
 String toDbTimestamp(DateTime t) => t.toUtc().toIso8601String();

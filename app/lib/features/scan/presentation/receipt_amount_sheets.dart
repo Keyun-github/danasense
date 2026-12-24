@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/edit_sheet.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
 import '../../../core/widgets/rupiah_field.dart';
 import '../../../core/widgets/signed_rupiah_field.dart';
@@ -22,55 +21,6 @@ Future<int?> editTotal(
 /// Asks for the extras. Null when closed without "Selesai".
 Future<Extras?> editExtras(BuildContext context, Extras extras) =>
     openEditSheet(context, _ExtrasSheet(extras));
-
-/// Opens a sheet that changes one part of a receipt or proof, above its review
-/// screen.
-Future<T?> openEditSheet<T>(BuildContext context, Widget sheet) =>
-    Navigator.of(context).push(
-      sheetRoute<T>(
-        reduceMotion: MediaQuery.disableAnimationsOf(context),
-        child: sheet,
-      ),
-    );
-
-/// The digits of [amount] for a rupiah field; empty for nothing.
-String amountText(int? amount) => amount == null || amount == 0
-    ? ''
-    : formatRupiah(amount.abs()).replaceFirst('Rp', '');
-
-/// The boxes of an edit sheet, with [note] under them.
-class EditFields extends StatelessWidget {
-  const EditFields({super.key, required this.children, this.note});
-
-  final List<Widget> children;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        FormCell(
-          children: [
-            for (final child in children)
-              Padding(padding: const EdgeInsets.all(12), child: child),
-          ],
-        ),
-        if (note case final note?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              note,
-              style: AppTypography.caption.copyWith(
-                color: AppColors.of(context).ink2,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class _TotalSheet extends StatefulWidget {
   const _TotalSheet(this.total, {required this.label, required this.note});

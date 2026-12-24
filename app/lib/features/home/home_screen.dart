@@ -15,6 +15,10 @@ import '../../core/widgets/solid/grouped_section.dart';
 import '../../core/widgets/solid/solid_surface.dart';
 import '../auth/data/auth_repository.dart';
 import '../auth/presentation/account_button.dart';
+import '../budgets/presentation/budget_progress.dart';
+import '../categories/application/categories_controller.dart';
+import '../reports/application/report_data.dart';
+import '../reports/domain/month_report.dart';
 import '../transactions/application/transactions.dart';
 import '../wallets/application/wallets_controller.dart';
 import '../wallets/domain/wallet.dart';
@@ -100,8 +104,17 @@ class _MonthExpenseCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
-    final loaded = ref.watch(monthExpenseProvider);
-    final expense = loaded.value;
+    final month = ref.watch(currentMonthProvider);
+    final loaded = ref.watch(reportDataProvider(month));
+    final data = loaded.value;
+    final report = data == null
+        ? null
+        : MonthReport(
+            month: data.month,
+            expenses: data.expenses,
+            budgets: data.budgets,
+            categories: ref.watch(categoriesProvider).value ?? const [],
+          );
     final failed = loaded.hasError && !loaded.isLoading;
     final label = Text(
       'Pengeluaran bulan ini',
@@ -124,14 +137,14 @@ class _MonthExpenseCard extends ConsumerWidget {
                 ),
               ),
               TextButton(
-                onPressed: () => ref.invalidate(monthExpenseProvider),
+                onPressed: () => ref.invalidate(reportDataProvider(month)),
                 child: const Text('Coba lagi'),
               ),
             ],
           ),
         ],
       );
-    } else if (expense == null) {
+    } else if (report == null) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -143,7 +156,7 @@ class _MonthExpenseCard extends ConsumerWidget {
         ],
       );
     } else {
-      body = Row(
+      final total = Row(
         spacing: 12,
         children: [
           Expanded(
@@ -155,7 +168,7 @@ class _MonthExpenseCard extends ConsumerWidget {
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    formatRupiah(expense.total),
+                    formatRupiah(report.total),
                     key: const Key('month-expense'),
                     maxLines: 1,
                     style: AppTypography.money(AppTypography.cardAmount)
@@ -163,7 +176,7 @@ class _MonthExpenseCard extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  formatMonth(expense.month),
+                  formatMonth(report.month),
                   style: AppTypography.caption.copyWith(color: colors.ink2),
                 ),
               ],
@@ -185,20 +198,30 @@ class _MonthExpenseCard extends ConsumerWidget {
           ),
         ],
       );
+      body = switch (report.progress) {
+        null => total,
+        final progress => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            total,
+            const SizedBox(height: 14),
+            BudgetBar(progress, key: const Key('budget-bar')),
+            const SizedBox(height: 8),
+            BudgetStatus(progress, long: true),
+          ],
+        ),
+      };
     }
 
     final card = SolidSurface(
       child: Padding(padding: const EdgeInsets.all(20), child: body),
     );
-    if (expense == null || failed) return card;
+    if (report == null || failed) return card;
     return Semantics(
       button: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          ref.read(historyMonthProvider.notifier).select(expense.month);
-          context.go(Routes.riwayat);
-        },
+        onTap: () => context.push(Routes.laporan),
         child: card,
       ),
     );

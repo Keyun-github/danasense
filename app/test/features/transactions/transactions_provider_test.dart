@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:danasense/core/clock.dart';
 import 'package:danasense/core/errors.dart';
 import 'package:danasense/features/auth/data/auth_repository.dart';
+import 'package:danasense/features/budgets/data/budget_repository.dart';
+import 'package:danasense/features/reports/application/report_data.dart';
+import 'package:danasense/features/reports/data/report_repository.dart';
 import 'package:danasense/features/transactions/application/transactions.dart';
 import 'package:danasense/features/transactions/data/transaction_repository.dart';
 import 'package:danasense/features/transactions/domain/transaction.dart';
@@ -13,6 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_auth_repository.dart';
+import '../../helpers/fake_budget_repository.dart';
+import '../../helpers/fake_report_repository.dart';
 import '../../helpers/fake_transaction_repository.dart';
 import '../../helpers/fake_wallet_repository.dart';
 import '../../helpers/fixtures.dart';
@@ -39,22 +44,31 @@ void main() {
         authRepositoryProvider.overrideWithValue(auth),
         walletRepositoryProvider.overrideWithValue(wallets),
         transactionRepositoryProvider.overrideWithValue(transactions),
+        reportRepositoryProvider.overrideWithValue(
+          FakeReportRepository(transactions),
+        ),
+        budgetRepositoryProvider.overrideWithValue(FakeBudgetRepository()),
         clockProvider.overrideWithValue(() => DateTime(2026, 12, 19, 14, 5)),
       ],
     );
     addTearDown(container.dispose);
     container
       ..listen(walletsProvider, (_, _) {})
-      ..listen(monthExpenseProvider, (_, _) {})
+      ..listen(reportDataProvider(december), (_, _) {})
       ..listen(monthTransactionsProvider(december), (_, _) {});
     await container.read(walletsProvider.future);
-    await container.read(monthExpenseProvider.future);
+    await container.read(reportDataProvider(december).future);
     await container.read(monthTransactionsProvider(december).future);
   }
 
   TransactionActions actions() => container.read(transactionActionsProvider);
   int balance() => container.read(walletsProvider).requireValue.single.balance;
-  int? expense() => container.read(monthExpenseProvider).value?.total;
+  int? expense() => container
+      .read(reportDataProvider(december))
+      .value
+      ?.expenses
+      .where((e) => e.month == december)
+      .fold<int>(0, (sum, e) => sum + e.amount);
   String listed() => [
     for (final t
         in container.read(monthTransactionsProvider(december)).value ??
@@ -143,7 +157,7 @@ void main() {
     await expectLater(actions().refresh(), throwsA(offline));
     await pumpEventQueue();
     expect(container.read(walletsProvider).hasError, isFalse);
-    expect(container.read(monthExpenseProvider).hasError, isFalse);
+    expect(container.read(reportDataProvider(december)).hasError, isFalse);
     expect((balance(), expense()), (100000, 25000));
   });
 
@@ -157,10 +171,8 @@ void main() {
       at('after', DateTime(2027)),
     ];
     await start();
-    expect(container.read(monthExpenseProvider).requireValue, (
-      month: december,
-      total: 50000,
-    ));
+    expect(container.read(currentMonthProvider), december);
+    expect(expense(), 50000);
     expect(listed(), 'last,first');
   });
 

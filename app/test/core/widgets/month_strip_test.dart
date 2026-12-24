@@ -1,5 +1,5 @@
 import 'package:danasense/core/theme/app_colors.dart';
-import 'package:danasense/features/transactions/presentation/month_strip.dart';
+import 'package:danasense/core/widgets/month_strip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';

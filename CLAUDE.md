@@ -33,6 +33,12 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Mulai Fase 5 sebelum D7 diukur (2026-12-23) | Ya, atas permintaan user. Akurasi struk **belum diukur**: belum ada struk asli yang tersimpan. Diukur dengan `deno task score-scans` begitu ada minimal 10 struk asli yang sudah dikoreksi dan disimpan |
 | — | Layar Periksa struk (2026-12-23) | Layar khusus struk. Semua nilai dari AI bisa diubah, dan total yang dibayar user jadi patokan. Bila angka tidak cocok: perbaiki angkanya, atau "Pakai total ini" (selisih dibagi ke tiap barang). Lihat `docs/superpowers/specs/2026-12-23-fase-4-scan-struk-design.md` |
 | — | Layar Periksa bukti (2026-12-23) | Layar sendiri untuk bukti BCA dan QRIS. Semua nilai yang disimpan bisa diubah, satu kategori per bukti (dipecah lewat Riwayat), biaya admin jadi pengeluaran terpisah yang ikut terhapus bersama transfernya. Menu Bagikan memakai penghubung sendiri, bukan `receive_sharing_intent`. Lihat `docs/superpowers/specs/2026-12-23-fase-5-bukti-bca-qris-design.md` |
+| — | Fase 5 ditutup, lanjut ke Fase 6 (2026-12-24) | Ya, atas permintaan user. Masih terbuka: nomor referensi m-BCA sering tidak terbaca (3 dari 4 bukti asli), jadi bukti itu hanya diberi peringatan saat discan dua kali; myBCA dan QRIS belum discan dengan bukti asli. Lihat PLAN.md Bagian 10, Fase 5 |
+| — | Masa budget (2026-12-24) | **Diisi tiap bulan**: setiap bulan mulai kosong |
+| — | Tingkat budget (2026-12-24) | **Kategori induk saja**; pengeluaran sub-kategori ikut dihitung ke induknya |
+| — | Cadangan data (2026-12-24) | **Ekspor CSV di aplikasi**; tanpa skrip `pg_dump` |
+| — | Rilis Android (2026-12-24) | Dipasang lewat **kabel USB dari laptop** (`adb install`), tanpa akun pengembang. Sejak 30 September 2026 Google mewajibkan aplikasi terdaftar untuk pemasangan biasa di Indonesia; pemasangan lewat ADB tidak berubah (developer.android.com/developer-verification) |
+| — | Letak Laporan (2026-12-24) | Dibuka dari kartu "Pengeluaran bulan ini" di Beranda; menu bawah tetap empat. "Salin dari bulan lalu" untuk budget hanya bekerja kalau ditekan. Lihat `docs/superpowers/specs/2026-12-24-fase-6-budget-laporan-rilis-design.md` |
 | — | Ground truth dataset eval | Claude membuat draf JSON dari gambar, user memeriksa dan mengoreksi |
 | — | `GEMINI_API_KEY` / `GROQ_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
 | — | Pembaca dokumen (mengganti PLAN.md §2, 2026-12-18) | Model gratis: Gemini Flash-Lite (`gemini-3.5-flash-lite`) dan Groq Qwen 3.8 27B (`groq/qwen/qwen3.8-27b`) dibandingkan lewat eval; yang lolos D7 dipakai. Dipilih lewat secret `EXTRACT_MODEL` (format `[provider/]model[:level]`) |
@@ -53,17 +59,19 @@ Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 - `app/lib/core/widgets/glass/` — komponen kaca: permukaan kaca, menu kaca, halaman bergaya lembar, kepala judul besar. Menu bawah ada di `app/lib/app/floating_tab_bar.dart`.
 - `app/lib/core/widgets/solid/` — komponen padat: permukaan padat, kotak daftar, baris "Diarsipkan", tombol bulat, chip filter, segmented, sel form.
 - `app/assets/fonts/plus_jakarta_sans/` — Plus Jakarta Sans 2.7.1 (Tokotype), lisensi SIL OFL 1.1.
-- `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions, scan.
+- `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions, scan, budgets, reports.
+- `app/lib/features/reports/` — Laporan. `domain/month_report.dart` berisi semua hitungan (sisa budget, sub-kategori ke induk, persen, tren) tanpa Flutter; `application/report_data.dart` dipakai bersama oleh Beranda dan Laporan, supaya angkanya tidak pernah berbeda. Grafik digambar dengan kotak biasa, tanpa paket.
+- `app/lib/features/budgets/` — simpan, hapus, dan salin budget; tampilan Budget dan lembar isinya.
 - `app/lib/features/scan/` — scan struk, bukti BCA, dan bukti QRIS. `domain/receipt_draft.dart` dan `domain/proof_draft.dart` berisi aturan layar Periksa (selisih, pembagian ke tiap barang, status transfer, biaya admin, isi yang disimpan) tanpa Flutter; `data/` berisi kamera/galeri, foto dari menu Bagikan, dan panggilan ke server; `presentation/scan_screen.dart` berisi semua keadaan layar Scan. Foto hanya ada di memori.
 - Menu Bagikan (Android) — `MainActivity.kt` menerima gambar (channel `com.danasense.app/share`), `features/scan/data/shared_photo_source.dart` memperkecilnya, dan `app/lib/app/shared_photo_gate.dart` membuka layar Scan. Tanpa berkas dan tanpa log.
 - `supabase/migrations/` — skema Postgres + RLS.
-- `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, simpan struk Fase 4: `receipt_rpc`, dan simpan bukti Fase 5: `proof_rpc`).
+- `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, simpan struk Fase 4: `receipt_rpc`, simpan bukti Fase 5: `proof_rpc`, dan budget serta laporan Fase 6: `reports`).
 - Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
 - `supabase/functions/extract-document/` — Edge Function pembaca struk dan bukti (Deno). `index.ts` menyambungkan login, rahasia, dan log; `handler.ts` berisi semua aturan (gate, batas harian, kode galat); `store.ts` akses database sebagai user (RLS, tanpa service role); `mask.ts` menyamarkan nomor rekening. Schema, prompt, normalisasi, validasi, serta klien Gemini dan Groq dipakai bersama oleh eval.
 - `tools/eval/` — evaluasi akurasi model AI (`dataset/` dan `out/` di-.gitignore: data pribadi).
 - `docs/` — panduan setup.
 
-Kode error database `DSxxx` tercantum di header migrasi Fase 3 dan PLAN.md §6 (aplikasi menerjemahkannya ke Bahasa Indonesia).
+Kode error database `DSxxx` tercantum di header migrasi Fase 3 dan Fase 6, dan PLAN.md §6 (aplikasi menerjemahkannya ke Bahasa Indonesia).
 
 ## Perintah
 
