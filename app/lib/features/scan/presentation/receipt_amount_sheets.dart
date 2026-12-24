@@ -11,15 +11,20 @@ import '../../../core/widgets/solid/form_cell.dart';
 /// What a receipt adds to or takes off the sum of its items.
 typedef Extras = ({int tax, int service, int discount, int rounding});
 
-/// Asks what the user paid. Null when closed without "Selesai".
-Future<int?> editTotal(BuildContext context, int? total) =>
-    openEditSheet(context, _TotalSheet(total));
+/// Asks for the total, called [label]. Null when closed without "Selesai".
+Future<int?> editTotal(
+  BuildContext context,
+  int? total, {
+  String label = 'Total',
+  String note = 'Isi jumlah yang kamu bayar.',
+}) => openEditSheet(context, _TotalSheet(total, label: label, note: note));
 
 /// Asks for the extras. Null when closed without "Selesai".
 Future<Extras?> editExtras(BuildContext context, Extras extras) =>
     openEditSheet(context, _ExtrasSheet(extras));
 
-/// Opens a sheet that changes one part of the receipt, above "Periksa struk".
+/// Opens a sheet that changes one part of a receipt or proof, above its review
+/// screen.
 Future<T?> openEditSheet<T>(BuildContext context, Widget sheet) =>
     Navigator.of(context).push(
       sheetRoute<T>(
@@ -68,9 +73,11 @@ class EditFields extends StatelessWidget {
 }
 
 class _TotalSheet extends StatefulWidget {
-  const _TotalSheet(this.total);
+  const _TotalSheet(this.total, {required this.label, required this.note});
 
   final int? total;
+  final String label;
+  final String note;
 
   @override
   State<_TotalSheet> createState() => _TotalSheetState();
@@ -96,17 +103,17 @@ class _TotalSheetState extends State<_TotalSheet> {
   @override
   Widget build(BuildContext context) {
     return SheetPage(
-      title: 'Total',
+      title: widget.label,
       saveLabel: 'Selesai',
       onSave: _amount > 0 ? _finish : null,
       body: EditFields(
-        note: 'Isi jumlah yang kamu bayar.',
+        note: widget.note,
         children: [
           FieldBox(
             child: RupiahField(
               key: const Key('total-field'),
               controller: _total,
-              label: 'Total',
+              label: widget.label,
               borderless: true,
               onChanged: (_) => setState(() {}),
             ),

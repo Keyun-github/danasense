@@ -66,10 +66,6 @@ String? appRedirect({
   return gates.contains(location) ? Routes.home : null;
 }
 
-/// After a failed load the old value may be outdated, so it is unknown.
-SetupStatus? _known(AsyncValue<SetupStatus> setup) =>
-    setup.hasError ? null : setup.value;
-
 class _RouterRefresh extends ChangeNotifier {
   void notify() => notifyListeners();
 }
@@ -80,7 +76,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..listen(currentUserIdProvider, (_, _) => refresh.notify())
     // Only when it can change the redirect. A refresh puts the present screens
     // back, so one after every write could bring back a form that is closing.
-    ..listen(setupStatusProvider.select(_known), (_, _) => refresh.notify());
+    ..listen(
+      setupStatusProvider.select(knownSetup),
+      (_, _) => refresh.notify(),
+    );
 
   final router = GoRouter(
     initialLocation: Routes.home,
@@ -88,7 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       return appRedirect(
         userId: ref.read(currentUserIdProvider),
-        setup: _known(ref.read(setupStatusProvider)),
+        setup: knownSetup(ref.read(setupStatusProvider)),
         location: state.matchedLocation,
       );
     },

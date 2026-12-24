@@ -303,7 +303,7 @@ class _TransactionFormState extends State<TransactionForm> {
       if (destinations.isEmpty)
         Padding(
           padding: const EdgeInsets.all(16),
-          child: _NothingToChoose(
+          child: NothingToChoose(
             message: 'Pindah dana butuh minimal dua dompet aktif.',
             action: 'Buat dompet',
             onPressed: widget.onCreateWallet,
@@ -362,7 +362,7 @@ class _TransactionFormState extends State<TransactionForm> {
       if (choices.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-          child: _NothingToChoose(
+          child: NothingToChoose(
             message: 'Belum ada kategori ${type.label.toLowerCase()}.',
             action: 'Buat kategori',
             onPressed: () => widget.onCreateCategory(type),
@@ -400,29 +400,5 @@ class _TransactionFormState extends State<TransactionForm> {
         ),
       ),
     ];
-  }
-}
-
-class _NothingToChoose extends StatelessWidget {
-  const _NothingToChoose({
-    required this.message,
-    required this.action,
-    required this.onPressed,
-  });
-
-  final String message;
-  final String action;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Text(message),
-        OutlinedButton(onPressed: onPressed, child: Text(action)),
-      ],
-    );
   }
 }

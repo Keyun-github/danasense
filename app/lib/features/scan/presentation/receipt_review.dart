@@ -7,7 +7,6 @@ import '../../../core/errors.dart';
 import '../../../core/money.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/big_amount.dart';
 import '../../../core/widgets/choice_field.dart';
 import '../../../core/widgets/date_time_field.dart';
 import '../../../core/widgets/feedback.dart';
@@ -19,9 +18,11 @@ import '../../categories/domain/category.dart';
 import '../../transactions/presentation/form_parts.dart';
 import '../../wallets/domain/wallet.dart';
 import '../domain/receipt_draft.dart';
+import '../domain/scan_result.dart';
 import 'receipt_amount_sheets.dart';
 import 'receipt_item_sheet.dart';
 import 'receipt_photo_view.dart';
+import 'review_parts.dart';
 
 /// "Periksa struk" (spec §7.2): shows what the AI read, lets the user correct
 /// all of it and give the items their categories. After a successful [onSubmit]
@@ -181,17 +182,31 @@ class _ReceiptReviewState extends State<ReceiptReview> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TotalButton(total: receipt.total ?? 0, onTap: _editTotal),
-            if (_error case final error?) _errorText(error),
+            TotalButton(
+              key: const Key('receipt-total'),
+              label: 'Total',
+              total: receipt.total ?? 0,
+              onTap: _editTotal,
+            ),
+            if (_error case final error?)
+              ReviewError(
+                error,
+                key: _errorKey,
+                textKey: const Key('receipt-error'),
+              ),
             _Status(receipt),
             ..._acceptButton(receipt),
             if (receipt.doubts.contains(Doubt.total))
-              const _Mark('Periksa total. AI kurang yakin.'),
+              const ReviewMark('Periksa total. AI kurang yakin.'),
             if (receipt.possibleDuplicate)
-              const _Mark('Struk ini mungkin sudah dicatat.'),
+              const ReviewMark('Struk ini mungkin sudah dicatat.'),
             Align(
               child: TextButton.icon(
-                onPressed: () => showReceiptPhoto(context, widget.photo),
+                onPressed: () => showReceiptPhoto(
+                  context,
+                  widget.photo,
+                  label: 'Foto struk',
+                ),
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: const Text('Lihat foto struk'),
               ),
@@ -199,7 +214,7 @@ class _ReceiptReviewState extends State<ReceiptReview> {
             const SizedBox(height: 8),
             FormCell(children: _aboutFields(receipt)),
             if (receipt.doubts.contains(Doubt.date))
-              const _Mark('Periksa tanggal. AI kurang yakin.'),
+              const ReviewMark('Periksa tanggal. AI kurang yakin.'),
             // Directly under the date and wallet cell: it is about them.
             BalanceNotice([
               for (final wallet in widget.wallets)
@@ -215,7 +230,7 @@ class _ReceiptReviewState extends State<ReceiptReview> {
               children: [
                 TextField(
                   controller: _note,
-                  maxLength: 200,
+                  maxLength: kMaxNoteLength,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: cellTextDecoration('Catatan (opsional)'),
                   onChanged: (text) => _change(_receipt.copyWith(note: text)),
@@ -227,20 +242,6 @@ class _ReceiptReviewState extends State<ReceiptReview> {
       ),
     );
   }
-
-  Widget _errorText(String error) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: Semantics(
-      key: _errorKey,
-      liveRegion: true,
-      child: Text(
-        error,
-        key: const Key('receipt-error'),
-        textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.of(context).danger),
-      ),
-    ),
-  );
 
   List<Widget> _acceptButton(ReceiptDraft receipt) {
     final accepted = receipt.status == ReceiptStatus.accepted;
@@ -302,7 +303,7 @@ class _ReceiptReviewState extends State<ReceiptReview> {
     if (receipt.doubts.contains(Doubt.items))
       const Padding(
         padding: EdgeInsets.only(bottom: 8),
-        child: _Mark('Periksa daftar barang. AI kurang yakin.'),
+        child: ReviewMark('Periksa daftar barang. AI kurang yakin.'),
       ),
     if (receipt.items.isNotEmpty)
       FormCell(
@@ -345,52 +346,6 @@ class _ReceiptReviewState extends State<ReceiptReview> {
       if (amount != 0)
         _ExtraRow(label: label, amount: amount, onTap: _editExtras),
   ];
-}
-
-/// What the user paid, large. A tap changes it.
-class _TotalButton extends StatelessWidget {
-  const _TotalButton({required this.total, required this.onTap});
-
-  final int total;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Semantics(
-      key: const Key('receipt-total'),
-      container: true,
-      button: true,
-      label: 'Total',
-      value: formatRupiah(total),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
-            children: [
-              Flexible(
-                child: BigAmount(
-                  total,
-                  style: AppTypography.heroAmount,
-                  color: colors.ink,
-                  currencyStyle: AppTypography.heroCurrency,
-                  currencyColor: colors.ink2,
-                  alignment: Alignment.center,
-                ),
-              ),
-              Icon(Icons.edit_outlined, size: 20, color: colors.ink2),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Whether the numbers add up, and right under it anything else that still
@@ -456,18 +411,6 @@ class _Status extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: Align(child: WarningNote(text)),
-  );
 }
 
 /// One item: a circle to pick it, then its name, quantity, category and price.
@@ -629,59 +572,21 @@ class _ExtraRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                spacing: 4,
-                children: [
-                  Expanded(
-                    // The amount moves under the label when there is no room.
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      children: [
-                        Text(
-                          label,
-                          style: AppTypography.formLabel.copyWith(
-                            color: colors.ink,
-                          ),
-                        ),
-                        if (amount case final amount?)
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              formatRupiah(amount),
-                              maxLines: 1,
-                              style: AppTypography.money(
-                                AppTypography.formValue,
-                              ).copyWith(color: colors.ink2),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: colors.ink3,
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) => ReviewRow(
+    label: label,
+    onTap: onTap,
+    value: amount == null
+        ? null
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formatRupiah(amount!),
+              maxLines: 1,
+              style: AppTypography.money(AppTypography.formValue)
+                  .copyWith(color: AppColors.of(context).ink2),
             ),
           ),
-        ),
-      ),
-    );
-  }
+  );
 }
 
 /// Gives a category to the [picked] items, or to all of them when none is.

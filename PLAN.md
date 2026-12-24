@@ -41,13 +41,13 @@ Jangan implementasikan bagian terkait sebelum user menjawab. Kolom "Saran" hanya
 | No | Pertanyaan | Pilihan | Saran | Mempengaruhi |
 | --- | --- | --- | --- | --- |
 | D1 | Pajak, service charge, diskon pada struk yang di-split | (a) dibagi proporsional ke item; (b) jadi baris sendiri dengan kategori pilihan user | **Dijawab 2026-12-23: (a)** | Fase 4 – layar periksa |
-| D2 | Kategori biaya admin transfer | (a) user pilih tiap kali; (b) kategori tetap di pengaturan | (b) | Fase 5 |
+| D2 | Kategori biaya admin transfer | (a) user pilih tiap kali; (b) kategori tetap di pengaturan | **Dijawab 2026-12-23: (b)** | Fase 5 |
 | D3 | Gate scan juga wajib minimal 1 dompet? | Ya / Tidak | Ya | Fase 3 – onboarding |
 | D4 | Metode login | Email+password / Google Sign-In / keduanya | Google Sign-In | Fase 1 |
 | D5 | Isi template kategori | Daftar dari user | Minta user kirim daftar | Fase 3 |
-| D6 | Nomor rekening penerima | Simpan lengkap / samarkan (4 digit terakhir) | Samarkan | Fase 5 |
+| D6 | Nomor rekening penerima | Simpan lengkap / samarkan (4 digit terakhir) | **Dijawab 2026-12-23: samarkan** | Fase 5 |
 | D7 | Target akurasi sebelum lanjut ke UI scan | Total ≥ 98%, item ≥ 90%, atau lain | Pakai angka ini | Fase 2 |
-| D8 | Bukti transfer yang **diterima** dari orang lain | Dibaca sebagai pemasukan / manual saja | Manual dulu | Fase 5 |
+| D8 | Bukti transfer yang **diterima** dari orang lain | Dibaca sebagai pemasukan / manual saja | **Dijawab 2026-12-23: manual saja** | Fase 5 |
 
 Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ketiga format, **termasuk contoh myBCA** karena formatnya belum terverifikasi), ±10 bukti QRIS.
 
@@ -63,7 +63,7 @@ Sebelum Fase 2, minta user menyediakan: ±50 foto struk asli, ±20 bukti BCA (ke
 - `google_mlkit_document_scanner` — kamera dengan auto-crop (Android); fallback `image_picker` untuk iOS & galeri
 - `image_picker` — pilih dari galeri
 - `flutter_image_compress` — kompres gambar sebelum upload
-- `receive_sharing_intent` — terima gambar dari menu Bagikan (aplikasi BCA / e-wallet)
+- Menu Bagikan (Android) — penghubung kecil buatan sendiri di `MainActivity.kt`, bukan paket `receive_sharing_intent`: foto langsung ke memori, tanpa salinan dan tanpa log (diubah 2026-12-23)
 - `fl_chart` — grafik laporan
 - `intl` — format Rupiah (`id_ID`) dan tanggal
 - `freezed` + `json_serializable` — model data
@@ -289,6 +289,16 @@ Diterapkan di `supabase/migrations/20261223071937_receipt_scan.sql`.
 - `save_receipt_transaction(p_id, p_extraction_id, p_wallet_id, p_occurred_at, p_lines, p_merchant_or_party, p_note, p_final) returns uuid` — mencatat pengeluaran (`source = 'receipt'`) dan menandai extraction `saved`, keduanya atau tidak sama sekali. Memanggil ulang dengan `p_id` yang sama memperbarui transaksi itu. Extraction yang tidak ada atau milik user lain: `P0002`. Jumlah baris yang tidak sama dengan `p_final.total` (yang dibayar user): `DS301`. Satu struk hanya satu transaksi: struk yang sudah dicatat dengan ID lain, atau `p_id` milik transaksi lain, ditolak dengan `23505`.
 - Baris struk hanya menyimpan nama, kategori, dan jumlah yang sudah termasuk pajak/diskon; `qty` dan `unit_price` tetap kosong. `reference_no` struk tidak disimpan di transaksi, karena dua toko bisa memakai nomor yang sama.
 
+### Aturan Fase 5 (ditambahkan 2026-12-24)
+
+Diterapkan di `supabase/migrations/20261223090205_transfer_proofs.sql`; tes di `supabase/tests/database/proof_rpc.test.sql`.
+
+- Kolom baru `transactions.related_transaction_id`: hanya terisi pada biaya admin dan menunjuk ke transfernya. Menghapus transfer ikut menghapus biaya adminnya.
+- Tabel baru `user_settings` (satu baris per user, RLS): `admin_fee_category_id` berisi kategori tetap untuk biaya admin (D2). Pilihan terakhir user menjadi kategori tetap yang baru.
+- `save_proof_transaction(p_id, p_extraction_id, p_type, p_wallet_id, p_to_wallet_id, p_category_id, p_occurred_at, p_amount, p_merchant_or_party, p_note, p_reference_no, p_fee_amount, p_fee_category_id, p_final) returns uuid` — mencatat bukti BCA atau QRIS (`source = 'bca_transfer'` atau `'qris'`), biaya adminnya sebagai pengeluaran terpisah, dan kategori tetapnya, lalu menandai extraction `saved`: semuanya atau tidak sama sekali. `p_amount` tidak termasuk biaya admin. Memanggil ulang dengan `p_id` yang sama mengganti seluruh catatan sebelumnya, juga bila jenisnya berubah atau biayanya dihapus.
+- Penolakan: `P0002` bila extraction tidak ada untuk pemanggil; `22023` bila argumen salah bentuk, jenisnya pemasukan (D8), atau QRIS dicatat sebagai pindah dana atau dengan biaya admin; `23505` bila nomor referensi sudah dipakai transaksi lain, bukti sudah dicatat dengan ID lain, atau `p_id` milik transaksi lain.
+- Nomor rekening penerima disimpan sebagai `••••` dan 4 digit terakhir (D6). Bukti yang dibaca sebelum Fase 5 ikut disamarkan oleh migrasi ini.
+
 ## 7. Alur pengguna
 
 ### A. Onboarding + gate kategori
@@ -316,9 +326,9 @@ Diterapkan di `supabase/migrations/20261223071937_receipt_scan.sql`.
 1. Dari galeri atau menu Bagikan.
 2. AI mengekstrak: tanggal, jam, nominal, biaya, rekening & nama penerima, bank tujuan, berita, nomor referensi, status, format (`m-BCA | myBCA | KlikBCA`).
 3. Status bukan "Berhasil"/"Sukses" → peringatan; simpan hanya dengan konfirmasi.
-4. `reference_no` sudah ada → tampilkan "Bukti ini sudah tercatat" dan cegah duplikat.
+4. `reference_no` dan nominal sudah ada → tampilkan "Bukti ini sudah tercatat" dan cegah duplikat. Aturan lengkap di Bagian 8.
 5. User memilih:
-   - **Pengeluaran**: pilih kategori (boleh dipecah ke beberapa baris).
+   - **Pengeluaran**: pilih satu kategori di layar "Periksa bukti"; bisa dipecah ke beberapa baris lewat "Ubah transaksi" di Riwayat (2026-12-23).
    - **Pindah dana**: pilih dompet tujuan milik sendiri → transaksi `transfer`.
 6. Biaya admin → transaksi pengeluaran terpisah (kategori sesuai D2).
 
@@ -355,6 +365,7 @@ Header `Authorization: Bearer <access token user>`.
 5. Normalisasi (`normalize.ts`):
    - Angka format Indonesia: `"25.000"` → 25000, `"25.000,00"` → 25000, `"Rp 1.250.000"` → 1250000.
    - Tanggal → ISO 8601, zona waktu `Asia/Jakarta` bila tidak ada zona.
+   - Nomor rekening penerima disamarkan (`mask.ts`) menjadi `••••` dan 4 digit terakhir, juga di nama dan berita, sebelum disimpan atau dikirim ke aplikasi. (ditambahkan 2026-12-24)
 6. Validasi (`validate.ts`) → daftar `warnings`.
 7. Simpan ke `extractions` (raw_json + warnings, **tanpa gambar**).
 8. Kembalikan `{ extraction_id, draft, warnings }`.
@@ -423,7 +434,8 @@ Header `Authorization: Bearer <access token user>`.
 | Total struk | Σ item − diskon + pajak + service + pembulatan = total (toleransi Rp100) | `TOTAL_MISMATCH` (blokir simpan sampai diperbaiki, atau user memilih "Pakai total ini"; diubah 2026-12-23) |
 | Item | qty × unit_price = amount (toleransi Rp1 per unit qty, minimal Rp1, karena `unit_price` dibulatkan ke rupiah; diubah 2026-12-19) | `ITEM_MISMATCH` per item |
 | Tanggal | tidak di masa depan, tidak > 1 tahun lalu | `DATE_SUSPICIOUS` |
-| Duplikat | `reference_no` sudah ada, atau merchant + total sama dalam ±5 menit | `POSSIBLE_DUPLICATE` |
+| Bukti sudah tercatat | `reference_no` (tanpa spasi) dan total sama dengan transaksi lain; hanya BCA dan QRIS (2026-12-23) | `ALREADY_RECORDED` (ditolak) |
+| Mungkin duplikat | `reference_no` sama tetapi total berbeda, atau total sama dalam ±5 menit tanpa membandingkan nama (diubah 2026-12-23) | `POSSIBLE_DUPLICATE` |
 | Status transfer | mengandung "Berhasil"/"Sukses"/"Success" | `TRANSFER_NOT_SUCCESS` |
 | Keyakinan | field_confidence < 0,8 | `LOW_CONFIDENCE:<field>` |
 | Tipe | `doc_type = unknown` | `UNSUPPORTED_DOCUMENT` |
@@ -478,14 +490,14 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 - [x] Deploy Edge Function `extract-document`.
 - [x] Layar Scan (document scanner + galeri + kompresi).
 - [x] Layar Periksa dengan split per item, sorotan peringatan, blokir simpan saat `TOTAL_MISMATCH` kecuali user memilih "Pakai total ini".
-- [ ] Ukur D7 dari 10 struk asli itu: hasil AI sebelum dikoreksi dibanding hasil koreksi user.
+- [ ] Ukur D7 dari 10 struk asli itu: hasil AI sebelum dikoreksi dibanding hasil koreksi user. (ditunda 2026-12-23: user memilih mulai Fase 5 dulu; belum ada struk asli yang tersimpan)
 - **Selesai jika**: 10 struk baru (di luar dataset uji) tercatat dengan benar.
 
 ### Fase 5 — Bukti BCA & QRIS
-- [ ] Tanya D2, D6, D8.
-- [ ] Dukungan tiga format BCA, deteksi duplikat via `reference_no`, pilihan pengeluaran vs pindah dana, biaya admin.
-- [ ] QRIS.
-- [ ] Terima gambar dari menu Bagikan (`receive_sharing_intent`).
+- [x] Tanya D2, D6, D8. (2026-12-23)
+- [ ] Dukungan tiga format BCA, deteksi duplikat via `reference_no`, pilihan pengeluaran vs pindah dana, biaya admin. (dibuat dan dipasang ke cloud 2026-12-24; belum diuji dengan bukti asli)
+- [ ] QRIS. (dibuat dan dipasang ke cloud 2026-12-24; belum diuji dengan bukti asli)
+- [ ] Terima gambar dari menu Bagikan (Android; penghubung sendiri, lihat Bagian 4). (lolos uji dengan data palsu di emulator 2026-12-23, login Google dicoba ulang 2026-12-24; belum diuji dengan bukti asli)
 - **Selesai jika**: semua bukti di dataset uji terbaca; bukti yang sama ditolak saat discan kedua kali.
 
 ### Fase 6 — Budget, laporan, rilis Android

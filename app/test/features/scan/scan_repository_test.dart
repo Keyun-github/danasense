@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../helpers/proofs.dart';
 import '../../helpers/receipts.dart';
 
 /// Checks the requests and how every answer ends up in front of the user,
@@ -29,6 +30,8 @@ void main() {
   SupabaseScanRepository build({
     Duration readTimeout = SupabaseScanRepository.defaultReadTimeout,
     Duration saveTimeout = SupabaseScanRepository.defaultSaveTimeout,
+    Duration feeCategoryTimeout =
+        SupabaseScanRepository.defaultFeeCategoryTimeout,
   }) {
     final client = SupabaseClient(
       'http://supabase.test',
@@ -50,6 +53,7 @@ void main() {
       client,
       readTimeout: readTimeout,
       saveTimeout: saveTimeout,
+      feeCategoryTimeout: feeCategoryTimeout,
     );
   }
 
@@ -81,7 +85,7 @@ void main() {
     expect(jsonDecode(request.body), {
       'image_base64': base64Encode(photo),
       'mime_type': 'image/jpeg',
-      'doc_type_hint': 'receipt',
+      'doc_type_hint': 'auto',
     });
   });
 
@@ -106,6 +110,56 @@ void main() {
     );
   });
 
+  Future<void> saveProof() =>
+      repository.saveProof('t1', 'e2', testProof().copyWith(categoryId: 'kos'));
+
+  test('saveProof sends the arguments of the RPC', () async {
+    answer(200, 't1');
+    await saveProof();
+    final request = requests.single;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/rest/v1/rpc/save_proof_transaction');
+    expect(
+      jsonDecode(request.body),
+      testProof().copyWith(categoryId: 'kos').toSaveParams('t1', 'e2'),
+    );
+  });
+
+  group('the category of the last fee', () {
+    test('comes from the settings of the user', () async {
+      answer(200, [
+        {'admin_fee_category_id': 'bank'},
+      ]);
+      expect(await repository.adminFeeCategory(), 'bank');
+      final request = requests.single;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/rest/v1/user_settings');
+      expect(request.url.queryParameters['select'], 'admin_fee_category_id');
+    });
+
+    test('is null before the first fee, or after it was deleted', () async {
+      answer(200, <Object?>[]);
+      expect(await repository.adminFeeCategory(), isNull);
+      answer(200, [
+        {'admin_fee_category_id': null},
+      ]);
+      expect(await repository.adminFeeCategory(), isNull);
+    });
+
+    test('does not keep the user waiting', () async {
+      expect(
+        SupabaseScanRepository.defaultFeeCategoryTimeout,
+        const Duration(seconds: 5),
+      );
+      repository = build(feeCategoryTimeout: const Duration(milliseconds: 50));
+      respond = () => Completer<http.Response>().future;
+      await expectLater(
+        repository.adminFeeCategory(),
+        throwsA(isA<AppFailure>()),
+      );
+    });
+  });
+
   const expired = 'Sesi berakhir. Keluar lalu masuk lagi.';
   const unknown = 'Terjadi kesalahan. Coba lagi.';
   const offline = 'Tidak ada koneksi internet. Coba lagi.';
@@ -122,13 +176,13 @@ void main() {
         'DAILY_LIMIT',
         'Batas 30 scan hari ini sudah habis. Coba besok atau catat manual.',
       ),
-      (503, 'AI_BUSY', 'Pembaca struk sedang sibuk. Coba lagi sebentar.'),
+      (503, 'AI_BUSY', 'Pembaca foto sedang sibuk. Coba lagi sebentar.'),
       (
         503,
         'AI_QUOTA',
-        'Kuota pembaca struk hari ini habis. Coba besok atau catat manual.',
+        'Kuota pembaca foto hari ini habis. Coba besok atau catat manual.',
       ),
-      (502, 'AI_FAILED', 'Struk belum bisa dibaca. Coba lagi atau foto ulang.'),
+      (502, 'AI_FAILED', 'Foto belum bisa dibaca. Coba lagi atau foto ulang.'),
       (500, 'INTERNAL', unknown),
       // The gateway in front of the function, with a text or a number.
       (401, 'UNAUTHORIZED_ASYMMETRIC_JWT', expired),
@@ -187,7 +241,7 @@ void main() {
     respond = () => Completer<http.Response>().future;
     await expectLater(
       repository.read(photo),
-      failsWith('Pembaca struk terlalu lama menjawab. Coba lagi.'),
+      failsWith('Pembaca foto terlalu lama menjawab. Coba lagi.'),
     );
   });
 
@@ -232,7 +286,7 @@ void main() {
 
     await expectLater(
       read(const Duration(milliseconds: 300)),
-      failsWith('Pembaca struk terlalu lama menjawab. Coba lagi.'),
+      failsWith('Pembaca foto terlalu lama menjawab. Coba lagi.'),
     );
     await ends.moveNext();
   }, timeout: const Timeout(Duration(seconds: 15)));
@@ -261,6 +315,17 @@ void main() {
         answer(400, {'code': code, 'message': 'no', 'details': null});
         await expectLater(save(), failsWith(message));
       }
+    });
+
+    test('a proof or reference number that is recorded already', () async {
+      answer(409, {'code': '23505', 'message': 'no', 'details': null});
+      await expectLater(
+        saveProof(),
+        failsWith(
+          'Bukti atau nomor referensi ini sudah tercatat. Cek di Riwayat. '
+          'Kalau ini pembayaran lain, kosongkan No. referensi.',
+        ),
+      );
     });
   });
 }

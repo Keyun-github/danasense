@@ -66,7 +66,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       title: 'Hapus transaksi?',
       message:
           'Saldo dompet akan menyesuaikan. Transaksi yang dihapus tidak bisa '
-          'dikembalikan.',
+          'dikembalikan.'
+          '${_initial?.mayHaveFee ?? false ? ' Biaya adminnya, kalau ada, ikut terhapus.' : ''}',
       action: 'Hapus',
     );
     if (!confirmed || !mounted) return;

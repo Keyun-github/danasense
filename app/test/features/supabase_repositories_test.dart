@@ -165,6 +165,10 @@ void main() {
     expect(sent(requests.single), 'GET /rest/v1/transactions');
     final query = requests.single.url.queryParametersAll;
     expect(query['select']!.single, contains('transaction_lines('));
+    expect(
+      query['select']!.single.split(','),
+      containsAll(['source', 'related_transaction_id']),
+    );
     expect(query['occurred_at'], [
       'gte.${toDbTimestamp(from)}',
       'lt.${toDbTimestamp(to)}',
@@ -177,6 +181,38 @@ void main() {
       query['transaction_lines.order']!.single,
       startsWith('sort_order.asc'),
     );
+  });
+
+  test('transactions: where one came from', () async {
+    Map<String, Object?> row(String id, String source, String? related) => {
+      'id': id,
+      'type': 'transfer',
+      'wallet_id': 'w1',
+      'to_wallet_id': 'w2',
+      'occurred_at': '2026-12-19T05:00:00+00:00',
+      'total_amount': 25000,
+      'merchant_or_party': null,
+      'note': null,
+      'source': source,
+      'related_transaction_id': related,
+      'transaction_lines': <Object?>[],
+    };
+    respond = () => http.Response(
+      jsonEncode([
+        row('t1', 'bca_transfer', null),
+        row('t2', 'bca_transfer', 't1'),
+        row('t3', 'qris', null),
+      ]),
+      200,
+    );
+    final list = await SupabaseTransactionRepository(client)
+        .listBetween(DateTime(2026, 12), DateTime(2027));
+    expect(list.map((t) => (t.source, t.relatedTransactionId)), [
+      ('bca_transfer', null),
+      ('bca_transfer', 't1'),
+      ('qris', null),
+    ]);
+    expect(list.map((t) => t.mayHaveFee), [true, false, false]);
   });
 
   test('transactions: writes go through the RPCs', () async {

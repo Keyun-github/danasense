@@ -62,5 +62,10 @@ String formatDay(DateTime day, {required DateTime today}) {
   return DateFormat('EEEE, d MMM y', 'id_ID').format(date);
 }
 
+/// `2026-12-23T12:40` in WIB, the clock printed on receipts and proofs, whatever
+/// the phone's time zone.
+String jakartaMinute(DateTime t) =>
+    t.toUtc().add(const Duration(hours: 7)).toIso8601String().substring(0, 16);
+
 /// UTC ISO-8601 ending in `Z`, as the database expects.
 String toDbTimestamp(DateTime t) => t.toUtc().toIso8601String();

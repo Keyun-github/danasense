@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/widgets/solid/round_icon_button.dart';
 
 /// Shows [photo] on the whole screen, to compare with what the AI read. It can
-/// be zoomed and moved.
-Future<void> showReceiptPhoto(BuildContext context, Uint8List photo) {
+/// be zoomed and moved. [label] is for a screen reader.
+Future<void> showReceiptPhoto(
+  BuildContext context,
+  Uint8List photo, {
+  required String label,
+}) {
   final duration = MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 200);
@@ -16,15 +20,16 @@ Future<void> showReceiptPhoto(BuildContext context, Uint8List photo) {
       reverseTransitionDuration: duration,
       transitionsBuilder: (context, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
-      pageBuilder: (context, _, _) => _PhotoPage(photo),
+      pageBuilder: (context, _, _) => _PhotoPage(photo, label),
     ),
   );
 }
 
 class _PhotoPage extends StatelessWidget {
-  const _PhotoPage(this.photo);
+  const _PhotoPage(this.photo, this.label);
 
   final Uint8List photo;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +41,7 @@ class _PhotoPage extends StatelessWidget {
             Positioned.fill(
               child: InteractiveViewer(
                 maxScale: 8,
-                child: Image.memory(photo, semanticLabel: 'Foto struk'),
+                child: Image.memory(photo, semanticLabel: label),
               ),
             ),
             PositionedDirectional(

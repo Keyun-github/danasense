@@ -46,3 +46,7 @@ final setupStatusProvider = FutureProvider<SetupStatus>((ref) async {
     ),
   );
 });
+
+/// After a failed load the old value may be outdated, so it is unknown.
+SetupStatus? knownSetup(AsyncValue<SetupStatus> setup) =>
+    setup.hasError ? null : setup.value;

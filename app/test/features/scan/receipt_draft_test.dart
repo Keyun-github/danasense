@@ -399,21 +399,6 @@ void main() {
   });
 
   group('the answer of the server', () {
-    test('only a receipt has no message', () {
-      String? message(String type) =>
-          warungSari(draft: {'doc_type': type}).unsupportedMessage;
-      expect(message('receipt'), isNull);
-      expect(
-        message('unknown'),
-        'Ini tidak terlihat seperti struk. '
-        'Coba foto lebih dekat dan terang.',
-      );
-      const later =
-          'Bukti transfer dan QRIS belum didukung. Catat manual dulu.';
-      expect(message('bca_transfer'), later);
-      expect(message('qris_payment'), later);
-    });
-
     test('something else than a draft is an error', () {
       for (final json in <Map<String, Object?>>[
         {},

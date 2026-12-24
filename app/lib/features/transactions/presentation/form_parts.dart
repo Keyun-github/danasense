@@ -107,3 +107,29 @@ class BalanceNotice extends StatelessWidget {
     );
   }
 }
+
+/// Shown in place of a picker that has nothing to offer, with the way out.
+class NothingToChoose extends StatelessWidget {
+  const NothingToChoose({
+    super.key,
+    required this.message,
+    required this.action,
+    required this.onPressed,
+  });
+
+  final String message;
+  final String action;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(message),
+        OutlinedButton(onPressed: onPressed, child: Text(action)),
+      ],
+    );
+  }
+}

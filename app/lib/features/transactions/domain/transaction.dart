@@ -44,8 +44,21 @@ abstract class Transaction with _$Transaction {
     required String? merchantOrParty,
     required String? note,
     @JsonKey(name: 'transaction_lines') required List<TransactionLine> lines,
+
+    /// The database's `transaction_source`.
+    @Default('manual') String source,
+
+    /// For an admin fee: the transfer it belongs to, which takes it along when
+    /// it is deleted.
+    String? relatedTransactionId,
   }) = _Transaction;
+
+  const Transaction._();
 
   factory Transaction.fromJson(Map<String, Object?> json) =>
       _$TransactionFromJson(json);
+
+  /// A BCA transfer that is not itself a fee.
+  bool get mayHaveFee =>
+      source == 'bca_transfer' && relatedTransactionId == null;
 }

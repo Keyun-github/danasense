@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>DanaSense memakai kamera untuk memotret struk.</string>
+	<string>DanaSense memakai kamera untuk memotret struk atau bukti.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>DanaSense membuka foto struk yang kamu pilih.</string>
+	<string>DanaSense membuka foto struk atau bukti yang kamu pilih.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

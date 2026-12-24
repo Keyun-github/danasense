@@ -133,12 +133,31 @@ Future<String?> _pickWithPlugin(ImageSource source) async {
   return photo?.path;
 }
 
-Future<Uint8List> _shrinkWithPlugin(String path) async {
-  final buffer = await ui.ImmutableBuffer.fromFilePath(path);
-  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+/// Throws when [photo] is not an image.
+Future<int> _shrinkSideOf(ui.ImmutableBuffer photo) async {
+  final descriptor = await ui.ImageDescriptor.encoded(photo);
   final side = shrinkSide(descriptor.width, descriptor.height);
   descriptor.dispose();
-  buffer.dispose();
+  photo.dispose();
+  return side;
+}
+
+/// [photo] as a small, upright JPEG without metadata. Throws, or gives nothing,
+/// when it is not an image.
+Future<Uint8List> shrinkPhotoBytes(Uint8List photo) async {
+  final side = await _shrinkSideOf(
+    await ui.ImmutableBuffer.fromUint8List(photo),
+  );
+  return FlutterImageCompress.compressWithList(
+    photo,
+    minWidth: side,
+    minHeight: side,
+    quality: 80,
+  );
+}
+
+Future<Uint8List> _shrinkWithPlugin(String path) async {
+  final side = await _shrinkSideOf(await ui.ImmutableBuffer.fromFilePath(path));
   // Turns the photo upright and drops its metadata by default.
   final small = await FlutterImageCompress.compressWithFile(
     path,

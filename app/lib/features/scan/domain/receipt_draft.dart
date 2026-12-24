@@ -12,9 +12,6 @@ import 'scan_result.dart';
 
 part 'receipt_draft.freezed.dart';
 
-/// The longest item or shop name, in letters.
-const int kMaxNameLength = 80;
-
 /// Up to this many rupiah the sum may differ from the total.
 const int _tolerance = 100;
 
@@ -110,7 +107,7 @@ abstract class ReceiptDraft with _$ReceiptDraft {
     required DateTime now,
     required String? walletId,
   }) {
-    final merchant = _short(scan.merchant ?? '');
+    final merchant = shortText(scan.merchant ?? '');
     final total = scan.total;
     final warnings = scan.warnings;
     // Without items the whole total is one item, so extras would count twice.
@@ -133,7 +130,7 @@ abstract class ReceiptDraft with _$ReceiptDraft {
         for (final (index, item) in scan.items.indexed)
           ReceiptItem(
             key: index,
-            name: _short(item.name),
+            name: shortText(item.name),
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             amount: item.amount,
@@ -299,7 +296,7 @@ abstract class ReceiptDraft with _$ReceiptDraft {
   Map<String, Object?> toFinalJson() => {
     'doc_type': 'receipt',
     'merchant_or_party': merchant.trim().isEmpty ? null : merchant.trim(),
-    'occurred_at': _jakartaMinute(occurredAt),
+    'occurred_at': jakartaMinute(occurredAt),
     'total': total,
     'items': [
       for (final item in items) {'name': item.name, 'amount': item.amount},
@@ -311,14 +308,3 @@ abstract class ReceiptDraft with _$ReceiptDraft {
     'accepted_difference': status == ReceiptStatus.accepted ? difference : 0,
   };
 }
-
-String _short(String name) =>
-    String.fromCharCodes(name.runes.take(kMaxNameLength));
-
-/// `2026-12-23T12:40` in WIB, the clock printed on the receipt, whatever the
-/// phone's time zone.
-String _jakartaMinute(DateTime time) => time
-    .toUtc()
-    .add(const Duration(hours: 7))
-    .toIso8601String()
-    .substring(0, 16);

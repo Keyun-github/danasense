@@ -222,6 +222,38 @@ void main() {
     expect(find.text('Transaksi dihapus'), findsOneWidget);
   });
 
+  testWidgets('deleting a transfer says what happens to its fee', (
+    tester,
+  ) async {
+    const fee = 'Biaya adminnya, kalau ada, ikut terhapus.';
+    transactions.stored = [
+      testTransaction(id: 'manual'),
+      testTransaction(id: 'receipt', source: 'receipt'),
+      testTransaction(id: 'qris', source: 'qris'),
+      testTransaction(id: 'bca', source: 'bca_transfer'),
+      testTransaction(
+        id: 'fee',
+        source: 'bca_transfer',
+        relatedTransactionId: 'bca',
+      ),
+    ];
+    for (final (id, said) in [
+      ('manual', findsNothing),
+      ('receipt', findsNothing),
+      ('qris', findsNothing),
+      ('bca', findsOneWidget),
+      ('fee', findsNothing),
+    ]) {
+      await open(tester, Routes.transaksiUbah(id));
+      await tester.tap(find.byTooltip('Hapus'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Saldo dompet akan'), findsOneWidget);
+      expect(find.textContaining(fee), said, reason: id);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('a failed delete stays on the form', (tester) async {
     await open(tester, Routes.transaksiUbah('t1'));
     transactions.failNext = const AppFailure('Pesan uji');

@@ -59,6 +59,7 @@ class ChoiceField<T extends Object> extends StatelessWidget {
     required this.value,
     required this.choices,
     required this.onChanged,
+    this.placeholder,
     this.compact = false,
     this.leading,
   });
@@ -67,6 +68,9 @@ class ChoiceField<T extends Object> extends StatelessWidget {
   final T? value;
   final List<Choice<T>> choices;
   final ValueChanged<T> onChanged;
+
+  /// Shown in the row form as the value while nothing is chosen.
+  final String? placeholder;
   final bool compact;
   final Widget? leading;
 
@@ -91,7 +95,7 @@ class ChoiceField<T extends Object> extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      value: chosen?.label,
+      value: chosen?.label ?? placeholder,
       enabled: enabled,
       excludeSemantics: true,
       onTap: enabled ? () => _open(context) : null,
@@ -125,7 +129,8 @@ class ChoiceField<T extends Object> extends StatelessWidget {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, row) {
-                  if (chosen == null) return labelText;
+                  final value = chosen?.label ?? placeholder;
+                  if (value == null) return labelText;
                   // At most half the row; the value takes the rest, so it and
                   // the chevron end at the right edge.
                   final labelWidth = math.min(
@@ -133,13 +138,22 @@ class ChoiceField<T extends Object> extends StatelessWidget {
                     row.maxWidth / 2,
                   );
                   final room = row.maxWidth - labelWidth - 12;
-                  final trailing = chosen.trailing;
-                  if (trailing != null &&
+                  final trailing = chosen?.trailing;
+                  final trailingShrinks =
+                      trailing != null &&
                       textWidth(context, trailing, AppTypography.formValue) >
-                          room * _trailingFraction) {
+                          room * _trailingFraction;
+                  final labelBreaks = label
+                      .split(' ')
+                      .any(
+                        (word) =>
+                            textWidth(context, word, AppTypography.formLabel) >
+                            row.maxWidth / 2,
+                      );
+                  if (trailingShrinks || labelBreaks) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [labelText, _value(colors, chosen)],
+                      children: [labelText, _value(colors, value, trailing)],
                     );
                   }
                   return Row(
@@ -149,7 +163,7 @@ class ChoiceField<T extends Object> extends StatelessWidget {
                         child: labelText,
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: _value(colors, chosen)),
+                      Expanded(child: _value(colors, value, trailing)),
                     ],
                   );
                 },
@@ -165,7 +179,7 @@ class ChoiceField<T extends Object> extends StatelessWidget {
     );
   }
 
-  Widget _value(AppColors colors, Choice<T> chosen) {
+  Widget _value(AppColors colors, String text, String? trailing) {
     final style = AppTypography.formValue.copyWith(color: colors.ink2);
     return LayoutBuilder(
       builder: (context, constraints) => Row(
@@ -173,13 +187,13 @@ class ChoiceField<T extends Object> extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              chosen.label,
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style,
             ),
           ),
-          if (chosen.trailing case final trailing?)
+          if (trailing != null)
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: constraints.maxWidth * _trailingFraction,

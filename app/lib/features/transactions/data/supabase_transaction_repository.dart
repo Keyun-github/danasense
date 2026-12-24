@@ -19,7 +19,7 @@ class SupabaseTransactionRepository implements TransactionRepository {
             .from('transactions')
             .select(
               'id,type,wallet_id,to_wallet_id,occurred_at,total_amount,'
-              'merchant_or_party,note,'
+              'merchant_or_party,note,source,related_transaction_id,'
               'transaction_lines(id,category_id,description,amount,sort_order)',
             )
             .gte('occurred_at', toDbTimestamp(from))

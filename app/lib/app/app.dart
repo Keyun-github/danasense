@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import 'router.dart';
+import 'shared_photo_gate.dart';
 
 class DanaSenseApp extends ConsumerWidget {
   const DanaSenseApp({super.key});
@@ -19,6 +20,7 @@ class DanaSenseApp extends ConsumerWidget {
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => SharedPhotoGate(child: child!),
     );
   }
 }

@@ -192,5 +192,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('GoPay'), findsOneWidget);
     });
+
+    testWidgets('200% text on 360 dp: a word of the label never breaks', (
+      tester,
+    ) async {
+      useTextScale(tester, 2);
+      await pumpThemed(
+        tester,
+        // The room of a row inside a form cell.
+        Center(
+          child: SizedBox(
+            width: 312,
+            child: ChoiceField<String>(
+              label: 'Kategori',
+              value: null,
+              placeholder: 'Pilih kategori',
+              choices: choices,
+              onChanged: picked.add,
+            ),
+          ),
+        ),
+        size: const Size(360, 800),
+      );
+      final label = tester.getRect(find.text('Kategori'));
+      final value = tester.getRect(find.text('Pilih kategori'));
+      expect(value.top, greaterThanOrEqualTo(label.bottom));
+      expect(label.height, lessThan(60), reason: 'one line');
+    });
+  });
+
+  testWidgets('without a value it can say what to choose', (tester) async {
+    await pumpThemed(
+      tester,
+      Column(
+        children: [
+          for (final value in [null, 'a'])
+            ChoiceField<String>(
+              label: 'Kategori $value',
+              value: value,
+              placeholder: 'Pilih kategori',
+              choices: const [Choice('a', 'Makan')],
+              onChanged: (_) {},
+            ),
+        ],
+      ),
+    );
+    expect(find.text('Pilih kategori'), findsOneWidget);
+    expect(find.text('Makan'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Kategori null')),
+      isSemantics(label: 'Kategori null', value: 'Pilih kategori'),
+    );
   });
 }

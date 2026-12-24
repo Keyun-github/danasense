@@ -25,8 +25,14 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | D3 | Gate scan juga wajib minimal 1 dompet? (2026-12-19) | **Ya**: scan terkunci sampai ada minimal 1 dompet aktif, dengan ajakan "Buat dompet dulu", sama seperti gate kategori |
 | D5 | Isi template kategori (2026-12-19) | Pengeluaran: Makan & Minum (Makan di luar, Jajan & kopi, Belanja dapur); Transportasi (Bensin, Ojol & taksi, Parkir & tol); Belanja (Kebutuhan rumah, Pakaian, Perawatan diri); Tagihan (Listrik, Air, Internet & pulsa); Kesehatan; Hiburan; Pendidikan; Lain-lain. Pemasukan: Gaji; Bonus; Pemasukan lain. Ditampilkan belum dicentang |
 | D1 | Pajak, service, dan diskon pada struk (2026-12-23) | Dibagi proporsional ke tiap barang; jumlah baris selalu tepat sama dengan total yang dibayar |
+| D2 | Kategori biaya admin transfer (2026-12-23) | **Kategori tetap**: dipilih sekali, dipakai otomatis untuk biaya admin berikutnya, tetap bisa diganti di layar Periksa |
+| D6 | Nomor rekening penerima (2026-12-23) | **Disamarkan**: hanya 4 digit terakhir yang disimpan; nama penerima lengkap |
+| D8 | Bukti transfer yang diterima dari orang lain (2026-12-23) | **Dicatat manual**; scan hanya untuk uang keluar dan pindah dana |
+| — | Contoh bukti asli untuk Fase 5 (2026-12-23) | User punya m-BCA, myBCA, dan QRIS. KlikBCA belum ada contoh asli |
 | — | Model AI untuk Fase 4 (2026-12-23) | Groq Qwen 3.8 27B dulu. Target D7 diukur di akhir Fase 4 dengan minimal 10 struk asli; bila kurang, model diganti lewat `EXTRACT_MODEL` |
+| — | Mulai Fase 5 sebelum D7 diukur (2026-12-23) | Ya, atas permintaan user. Akurasi struk **belum diukur**: belum ada struk asli yang tersimpan. Diukur dengan `deno task score-scans` begitu ada minimal 10 struk asli yang sudah dikoreksi dan disimpan |
 | — | Layar Periksa struk (2026-12-23) | Layar khusus struk. Semua nilai dari AI bisa diubah, dan total yang dibayar user jadi patokan. Bila angka tidak cocok: perbaiki angkanya, atau "Pakai total ini" (selisih dibagi ke tiap barang). Lihat `docs/superpowers/specs/2026-12-23-fase-4-scan-struk-design.md` |
+| — | Layar Periksa bukti (2026-12-23) | Layar sendiri untuk bukti BCA dan QRIS. Semua nilai yang disimpan bisa diubah, satu kategori per bukti (dipecah lewat Riwayat), biaya admin jadi pengeluaran terpisah yang ikut terhapus bersama transfernya. Menu Bagikan memakai penghubung sendiri, bukan `receive_sharing_intent`. Lihat `docs/superpowers/specs/2026-12-23-fase-5-bukti-bca-qris-design.md` |
 | — | Ground truth dataset eval | Claude membuat draf JSON dari gambar, user memeriksa dan mengoreksi |
 | — | `GEMINI_API_KEY` / `GROQ_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
 | — | Pembaca dokumen (mengganti PLAN.md §2, 2026-12-18) | Model gratis: Gemini Flash-Lite (`gemini-3.5-flash-lite`) dan Groq Qwen 3.8 27B (`groq/qwen/qwen3.8-27b`) dibandingkan lewat eval; yang lolos D7 dipakai. Dipilih lewat secret `EXTRACT_MODEL` (format `[provider/]model[:level]`) |
@@ -37,7 +43,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Tampilan (2026-12-20) | Desain v3: latar polos, kartu putih padat, kartu saldo hitam dengan tombol Tambah hijau, Plus Jakarta Sans, pil hitam untuk pilihan aktif, kaca hanya di lapisan navigasi; terang/gelap ikut HP; nominal pengeluaran merah (2026-12-21). Lihat `docs/superpowers/specs/2026-12-20-desain-ui-v3-design.md` |
 | — | Ikon aplikasi (2026-12-23) | Dompet putih dengan kartu hijau di atas hitam, tanpa simbol mata uang dan tanpa huruf; ada versi satu warna untuk ikon bertema Android 13+. Hanya ikon peluncur Android; ikon di dalam aplikasi tidak diubah |
 
-D2, D6, D8 belum dijawab.
+Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 
 ## Struktur
 
@@ -48,11 +54,12 @@ D2, D6, D8 belum dijawab.
 - `app/lib/core/widgets/solid/` — komponen padat: permukaan padat, kotak daftar, baris "Diarsipkan", tombol bulat, chip filter, segmented, sel form.
 - `app/assets/fonts/plus_jakarta_sans/` — Plus Jakarta Sans 2.7.1 (Tokotype), lisensi SIL OFL 1.1.
 - `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions, scan.
-- `app/lib/features/scan/` — scan struk. `domain/receipt_draft.dart` berisi aturan layar Periksa (selisih, pembagian ke tiap barang, isi yang disimpan) tanpa Flutter; `data/` berisi kamera/galeri dan panggilan ke server; `presentation/scan_screen.dart` berisi empat keadaan layar Scan. Foto hanya ada di memori.
+- `app/lib/features/scan/` — scan struk, bukti BCA, dan bukti QRIS. `domain/receipt_draft.dart` dan `domain/proof_draft.dart` berisi aturan layar Periksa (selisih, pembagian ke tiap barang, status transfer, biaya admin, isi yang disimpan) tanpa Flutter; `data/` berisi kamera/galeri, foto dari menu Bagikan, dan panggilan ke server; `presentation/scan_screen.dart` berisi semua keadaan layar Scan. Foto hanya ada di memori.
+- Menu Bagikan (Android) — `MainActivity.kt` menerima gambar (channel `com.danasense.app/share`), `features/scan/data/shared_photo_source.dart` memperkecilnya, dan `app/lib/app/shared_photo_gate.dart` membuka layar Scan. Tanpa berkas dan tanpa log.
 - `supabase/migrations/` — skema Postgres + RLS.
-- `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, dan simpan struk Fase 4: `receipt_rpc`).
+- `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, simpan struk Fase 4: `receipt_rpc`, dan simpan bukti Fase 5: `proof_rpc`).
 - Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
-- `supabase/functions/extract-document/` — Edge Function pembaca struk (Deno). `index.ts` menyambungkan login, rahasia, dan log; `handler.ts` berisi semua aturan (gate, batas harian, kode galat); `store.ts` akses database sebagai user (RLS, tanpa service role). Schema, prompt, normalisasi, validasi, serta klien Gemini dan Groq dipakai bersama oleh eval.
+- `supabase/functions/extract-document/` — Edge Function pembaca struk dan bukti (Deno). `index.ts` menyambungkan login, rahasia, dan log; `handler.ts` berisi semua aturan (gate, batas harian, kode galat); `store.ts` akses database sebagai user (RLS, tanpa service role); `mask.ts` menyamarkan nomor rekening. Schema, prompt, normalisasi, validasi, serta klien Gemini dan Groq dipakai bersama oleh eval.
 - `tools/eval/` — evaluasi akurasi model AI (`dataset/` dan `out/` di-.gitignore: data pribadi).
 - `docs/` — panduan setup.
 

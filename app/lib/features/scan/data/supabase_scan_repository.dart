@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors.dart';
+import '../domain/proof_draft.dart';
 import '../domain/receipt_draft.dart';
 import '../domain/scan_result.dart';
 import 'scan_errors.dart';
@@ -17,14 +18,19 @@ class SupabaseScanRepository implements ScanRepository {
     this._client, {
     this.readTimeout = defaultReadTimeout,
     this.saveTimeout = defaultSaveTimeout,
+    this.feeCategoryTimeout = defaultFeeCategoryTimeout,
   });
 
   static const defaultReadTimeout = Duration(seconds: 60);
   static const defaultSaveTimeout = Duration(seconds: 30);
 
+  /// Short: the user is waiting for the reading, and can choose it by hand.
+  static const defaultFeeCategoryTimeout = Duration(seconds: 5);
+
   final SupabaseClient _client;
   final Duration readTimeout;
   final Duration saveTimeout;
+  final Duration feeCategoryTimeout;
 
   @override
   Future<ScanResult> read(Uint8List jpeg, {Future<void>? cancel}) => _send(
@@ -34,7 +40,7 @@ class SupabaseScanRepository implements ScanRepository {
         body: {
           'image_base64': base64Encode(jpeg),
           'mime_type': 'image/jpeg',
-          'doc_type_hint': 'receipt',
+          'doc_type_hint': 'auto',
         },
         abortSignal: abort,
       );
@@ -57,6 +63,34 @@ class SupabaseScanRepository implements ScanRepository {
         timeout: saveTimeout,
         explain: saveFailure,
       );
+
+  @override
+  Future<void> saveProof(String id, String extractionId, ProofDraft proof) =>
+      _send(
+        (abort) => _client
+            .rpc<void>(
+              'save_proof_transaction',
+              params: proof.toSaveParams(id, extractionId),
+            )
+            .abortSignal(abort),
+        timeout: saveTimeout,
+        explain: proofSaveFailure,
+      );
+
+  // RLS shows only the user's own row.
+  @override
+  Future<String?> adminFeeCategory() => _send(
+    (abort) async {
+      final settings = await _client
+          .from('user_settings')
+          .select('admin_fee_category_id')
+          .maybeSingle()
+          .abortSignal(abort);
+      return settings?['admin_fee_category_id'] as String?;
+    },
+    timeout: feeCategoryTimeout,
+    explain: AppFailure.from,
+  );
 
   /// Runs [call] for at most [timeout]. Its request is stopped when the time is
   /// up or [cancel] completes, so an abandoned one does not go on.

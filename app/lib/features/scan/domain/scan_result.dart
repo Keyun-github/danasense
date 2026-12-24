@@ -1,5 +1,15 @@
 import 'quantity.dart';
 
+/// The longest item, shop or recipient name, in letters.
+const int kMaxNameLength = 80;
+
+/// The longest note, in letters.
+const int kMaxNoteLength = 200;
+
+/// Cuts off what does not fit in the field of the review screens.
+String shortText(String text, [int length = kMaxNameLength]) =>
+    String.fromCharCodes(text.runes.take(length));
+
 enum DocumentKind {
   receipt('receipt'),
   bcaTransfer('bca_transfer'),
@@ -13,6 +23,16 @@ enum DocumentKind {
 }
 
 typedef ScannedItem = ({String name, int quantity, int? unitPrice, int amount});
+
+/// What a BCA proof says about the recipient. The server has already hidden
+/// all but the last 4 digits of the account.
+typedef ScannedTransfer = ({
+  String? name,
+  String? account,
+  String? bank,
+  String? note,
+  String? status,
+});
 
 /// What the `extract-document` function answers: the reading, already cleaned
 /// by the server, and its warnings.
@@ -28,6 +48,9 @@ class ScanResult {
     required this.discount,
     required this.rounding,
     required this.items,
+    required this.adminFee,
+    required this.reference,
+    required this.transfer,
     required this.warnings,
   });
 
@@ -35,6 +58,7 @@ class ScanResult {
   factory ScanResult.fromJson(Map<String, Object?> json) {
     final draft = json['draft'] as Map<String, Object?>;
     final occurredAt = draft['occurred_at'] as String?;
+    final transfer = draft['transfer'] as Map<String, Object?>;
     return ScanResult(
       extractionId: json['extraction_id'] as String,
       kind: DocumentKind.values.firstWhere(
@@ -58,6 +82,15 @@ class ScanResult {
             amount: item['amount'] as int,
           ),
       ],
+      adminFee: draft['admin_fee'] as int,
+      reference: draft['reference_no'] as String?,
+      transfer: (
+        name: transfer['to_name'] as String?,
+        account: transfer['to_account'] as String?,
+        bank: transfer['to_bank'] as String?,
+        note: transfer['note'] as String?,
+        status: transfer['status'] as String?,
+      ),
       warnings: {...(json['warnings'] as List).cast<String>()},
     );
   }
@@ -76,16 +109,21 @@ class ScanResult {
   /// May be below zero.
   final int rounding;
   final List<ScannedItem> items;
+
+  /// Not part of [total]. May be below zero when it was misread.
+  final int adminFee;
+  final String? reference;
+  final ScannedTransfer transfer;
   final Set<String> warnings;
 
-  /// For the user, when this is not a receipt (spec §8.3); null when it is.
-  String? get unsupportedMessage => switch (kind) {
-    DocumentKind.receipt => null,
-    DocumentKind.unknown =>
-      'Ini tidak terlihat seperti struk. Coba foto lebih dekat dan terang.',
-    DocumentKind.bcaTransfer || DocumentKind.qrisPayment =>
-      'Bukti transfer dan QRIS belum didukung. Catat manual dulu.',
-  };
+  /// This proof is a transaction already; it must not be saved again.
+  bool get alreadyRecorded => warnings.contains('ALREADY_RECORDED');
+
+  /// For the user, when this is no document the app knows; null when it is.
+  String? get unsupportedMessage => kind != DocumentKind.unknown
+      ? null
+      : 'Ini tidak terlihat seperti struk, bukti transfer BCA, atau bukti '
+            'QRIS. Coba foto yang lebih jelas atau catat manual.';
 }
 
 /// A quantity outside what the app can show was misread, so it becomes 1.

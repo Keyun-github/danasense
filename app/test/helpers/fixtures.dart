@@ -84,6 +84,8 @@ Transaction testTransaction({
   String? merchantOrParty,
   String? note,
   List<TransactionLine>? lines,
+  String source = 'manual',
+  String? relatedTransactionId,
 }) {
   final isTransfer = type == TransactionType.transfer;
   final all = lines ?? [if (!isTransfer) testLine()];
@@ -99,5 +101,7 @@ Transaction testTransaction({
     merchantOrParty: merchantOrParty,
     note: note,
     lines: all,
+    source: source,
+    relatedTransactionId: relatedTransactionId,
   );
 }

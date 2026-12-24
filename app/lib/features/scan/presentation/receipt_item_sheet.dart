@@ -11,6 +11,7 @@ import '../../categories/domain/category.dart';
 import '../../transactions/presentation/form_parts.dart';
 import '../domain/quantity.dart';
 import '../domain/receipt_draft.dart';
+import '../domain/scan_result.dart';
 import 'receipt_amount_sheets.dart';
 
 /// What the user did in the sheet of an item.

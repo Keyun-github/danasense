@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../app/router.dart';
 import '../../../core/clock.dart';
+import '../../../core/dates.dart';
 import '../../../core/errors.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -17,9 +18,13 @@ import '../../categories/application/categories_controller.dart';
 import '../../transactions/application/transactions.dart';
 import '../../transactions/domain/transaction_options.dart';
 import '../../wallets/application/wallets_controller.dart';
+import '../application/incoming_photo.dart';
 import '../data/receipt_photo_source.dart';
 import '../data/scan_repository.dart';
+import '../domain/proof_draft.dart';
 import '../domain/receipt_draft.dart';
+import '../domain/scan_result.dart';
+import 'proof_review.dart';
 import 'receipt_review.dart';
 
 /// Where the user is on the way from a photo to a transaction.
@@ -47,19 +52,51 @@ class _Failed extends _Step {
   final String message;
 }
 
-class _Reviewing extends _Step {
-  _Reviewing(this.photo, this.extractionId, this.receipt);
+/// The proof is a transaction already, so there is nothing to check or save.
+class _Recorded extends _Step {
+  const _Recorded(this.occurredAt);
+
+  /// Null when it was not read.
+  final DateTime? occurredAt;
+}
+
+/// The user checks what was read.
+sealed class _Reviewing extends _Step {
+  _Reviewing(this.photo, this.extractionId);
 
   final Uint8List photo;
   final String extractionId;
-  final ReceiptDraft receipt;
 
   /// Made once, so saving again after a lost reply sends the same id.
   final String transactionId = const Uuid().v4();
+
+  /// The last save failed. Without a reply it may still have been recorded.
+  bool saveFailed = false;
+
+  /// What the user knows it as.
+  String get document;
 }
 
-/// "Scan struk" (spec §7.1): choose a photo, let the AI read it, check it and
-/// save. The photo and the reading never leave this screen's memory.
+class _ReviewingReceipt extends _Reviewing {
+  _ReviewingReceipt(super.photo, super.extractionId, this.receipt);
+
+  final ReceiptDraft receipt;
+
+  @override
+  String get document => 'Struk';
+}
+
+class _ReviewingProof extends _Reviewing {
+  _ReviewingProof(super.photo, super.extractionId, this.proof);
+
+  final ProofDraft proof;
+
+  @override
+  String get document => 'Bukti';
+}
+
+/// "Scan": choose a photo of a receipt or proof, let the AI read it, check it
+/// and save. The photo and the reading never leave this screen's memory.
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
 
@@ -72,10 +109,21 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   /// The camera or gallery is open.
   bool _choosing = false;
+
+  /// Goes up with every photo asked for. What the camera brings after a shared
+  /// photo no longer counts.
+  int _choice = 0;
   bool _saving = false;
 
-  /// The last save failed. Without a reply it may still have been recorded.
-  bool _saveFailed = false;
+  /// "Buang hasil scan?" is open.
+  bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The photo that opened this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _receive());
+  }
 
   @override
   void dispose() {
@@ -86,63 +134,125 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   Future<void> _take(PhotoOrigin origin) async {
     // A second tap can arrive before the disabled buttons are drawn.
     if (_choosing) return;
-    // An old message would cover the category bar of "Periksa struk".
+    // An old message would cover the lower end of the review.
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final choice = ++_choice;
+    bool counts() => mounted && choice == _choice;
     setState(() => _choosing = true);
     await runOrExplain(context, () async {
       try {
         final photo = await ref.read(receiptPhotoSourceProvider).take(origin);
-        if (mounted && photo != null) unawaited(_read(photo));
+        if (counts() && photo != null) unawaited(_read(photo));
+      } on AppFailure {
+        if (counts()) rethrow;
       } finally {
-        if (mounted) setState(() => _choosing = false);
+        if (counts()) setState(() => _choosing = false);
       }
     });
+  }
+
+  Uint8List? _takeIncoming() => ref.read(incomingPhotoProvider.notifier).take();
+
+  /// Reads the photo that another app shared, if this screen may give up what it
+  /// shows.
+  Future<void> _receive() async {
+    // Another screen gets it when this one is closing. An open question decides
+    // about it too.
+    if (!mounted || !_isOpen || _asking) return;
+    if (ref.read(incomingPhotoProvider) == null) return;
+    if (_saving) {
+      _takeIncoming();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Tunggu sampai selesai disimpan, lalu bagikan lagi.'),
+          ),
+        );
+      return;
+    }
+    if (_step case final _Reviewing step when !await _mayDiscard(step)) return;
+    if (_takeIncoming() case final photo?) _readShared(photo);
+  }
+
+  void _readShared(Uint8List photo) {
+    _closeAbove();
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (_step case _Reading(:final cancel)) cancel.complete();
+    _choice++;
+    _choosing = false;
+    unawaited(_read(photo));
   }
 
   Future<void> _read(Uint8List photo) async {
     final reading = _Reading(photo);
     setState(() => _step = reading);
+    final repository = ref.read(scanRepositoryProvider);
     _Step next;
     try {
-      final scan = await ref
-          .read(scanRepositoryProvider)
-          .read(photo, cancel: reading.cancel.future);
-      if (!mounted) return;
-      final unsupported = scan.unsupportedMessage;
-      next = unsupported != null
-          ? _Failed(photo, unsupported)
-          : _Reviewing(
-              photo,
-              scan.extractionId,
-              ReceiptDraft.fromScan(
-                scan,
-                now: ref.read(clockProvider)(),
-                walletId: walletOptions(
-                  ref.read(walletsProvider).value ?? const [],
-                ).firstOrNull?.id,
-              ),
-            );
+      final scan = await repository.read(photo, cancel: reading.cancel.future);
+      if (!mounted || _step != reading) return;
+      final feeCategoryId =
+          scan.kind == DocumentKind.bcaTransfer && !scan.alreadyRecorded
+          ? await _feeCategory(repository)
+          : null;
+      if (!mounted || _step != reading) return;
+      next = _stepAfter(scan, photo, feeCategoryId);
     } on AppFailure catch (failure) {
       next = _Failed(photo, failure.message);
     }
     if (mounted && _step == reading) setState(() => _step = next);
   }
 
-  Future<void> _save(_Reviewing step, ReceiptDraft receipt) async {
+  /// Null as well when it cannot be loaded: then the user chooses it.
+  Future<String?> _feeCategory(ScanRepository repository) async {
+    try {
+      return await repository.adminFeeCategory();
+    } on AppFailure {
+      return null;
+    }
+  }
+
+  _Step _stepAfter(ScanResult scan, Uint8List photo, String? feeCategoryId) {
+    if (scan.unsupportedMessage case final message?) {
+      return _Failed(photo, message);
+    }
+    if (scan.alreadyRecorded) return _Recorded(scan.occurredAt);
+    final now = ref.read(clockProvider)();
+    final walletId = walletOptions(ref.read(walletsProvider).value ?? const [])
+        .firstOrNull
+        ?.id;
+    return scan.kind == DocumentKind.receipt
+        ? _ReviewingReceipt(
+            photo,
+            scan.extractionId,
+            ReceiptDraft.fromScan(scan, now: now, walletId: walletId),
+          )
+        : _ReviewingProof(
+            photo,
+            scan.extractionId,
+            ProofDraft.fromScan(
+              scan,
+              now: now,
+              walletId: walletId,
+              feeCategoryId: feeCategoryId,
+              categories: ref.read(categoriesProvider).value ?? const [],
+            ),
+          );
+  }
+
+  Future<void> _save(
+    _Reviewing step,
+    Future<void> Function(ScanRepository repository) write,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() {
-      _saving = true;
-      _saveFailed = true;
-    });
+    setState(() => _saving = true);
+    step.saveFailed = true;
     try {
       await ref
           .read(transactionActionsProvider)
-          .runAndReload(
-            () => ref
-                .read(scanRepositoryProvider)
-                .save(step.transactionId, step.extractionId, receipt),
-          );
-      _saveFailed = false;
+          .runAndReload(() => write(ref.read(scanRepositoryProvider)));
+      step.saveFailed = false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -152,42 +262,85 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     if (mounted) _close();
   }
 
-  /// Not a pop: that would close only a sheet that is open above this screen.
-  void _close() => context.go(Routes.home);
+  /// Opens the month of the proof in Riwayat, with fresh data: it can have been
+  /// recorded on another phone.
+  void _showRecorded(DateTime? occurredAt) {
+    ref
+        .read(historyMonthProvider.notifier)
+        .select(monthOf(occurredAt ?? ref.read(clockProvider)()));
+    ref.read(transactionActionsProvider).refresh().ignore();
+    context.go(Routes.riwayat);
+  }
+
+  /// False once it is closing, although it is still drawn then.
+  bool get _isOpen => ModalRoute.of(context)?.isActive ?? false;
+
+  /// Closes sheets and screens that are open above this one.
+  void _closeAbove() {
+    final route = ModalRoute.of(context);
+    Navigator.of(context).popUntil((above) => above == route);
+  }
+
+  /// What was open under this screen, such as a form, is still there.
+  void _close() {
+    if (!_isOpen) return;
+    _closeAbove();
+    context.canPop() ? context.pop() : context.go(Routes.home);
+  }
+
+  void _chooseAgain() => setState(() => _step = const _Choosing());
 
   /// ✕ and the back button, where they may not simply close the screen.
   Future<void> _leave() async {
     switch (_step) {
       case _Reading(:final cancel):
         cancel.complete();
-        setState(() => _step = const _Choosing());
-      case _Reviewing() when !_saving:
-        final discard = await confirm(
-          context,
-          title: 'Buang hasil scan?',
-          message: _saveFailed
-              ? 'Struk ini mungkin sudah dicatat walau tadi gagal disimpan. '
-                    'Cek di Riwayat.'
-              : 'Struk ini belum dicatat. Yang sudah kamu isi ikut hilang.',
-          action: 'Buang',
-        );
-        if (!discard || !mounted) return;
-        // Shows it in Riwayat if it was recorded. Without internet the old
-        // data stays.
-        if (_saveFailed) {
-          ref.read(transactionActionsProvider).refresh().ignore();
-        }
-        _close();
-      case _Reviewing() || _Choosing() || _Failed():
+        _chooseAgain();
+      case final _Reviewing step when !_saving:
+        if (!await _mayDiscard(step)) return;
+        final shared = _takeIncoming();
+        shared == null ? _close() : _readShared(shared);
+      case _Reviewing() || _Choosing() || _Failed() || _Recorded():
         break;
     }
   }
 
+  /// Asks before what the user filled in is lost. When it may not go, a photo
+  /// that was shared meanwhile is dropped.
+  Future<bool> _mayDiscard(_Reviewing step) async {
+    _asking = true;
+    final discard = await confirm(
+      context,
+      title: 'Buang hasil scan?',
+      message: step.saveFailed
+          ? '${step.document} ini mungkin sudah dicatat walau tadi gagal '
+                'disimpan. Cek di Riwayat.'
+          : '${step.document} ini belum dicatat. Yang sudah kamu isi ikut '
+                'hilang.',
+      action: 'Buang',
+    );
+    _asking = false;
+    if (!mounted) return false;
+    if (!discard) {
+      _takeIncoming();
+      return false;
+    }
+    // Shows it in Riwayat if it was recorded. Without internet the old data
+    // stays.
+    if (step.saveFailed) {
+      ref.read(transactionActionsProvider).refresh().ignore();
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(incomingPhotoProvider, (_, photo) {
+      if (photo != null) unawaited(_receive());
+    });
     final step = _step;
     return PopScope<Object?>(
-      canPop: step is _Choosing || step is _Failed,
+      canPop: step is! _Reading && step is! _Reviewing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave();
       },
@@ -197,16 +350,43 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         _Failed(:final photo, :final message) => _ReadFailed(
           message: message,
           onRetry: () => _read(photo),
-          onNewPhoto: () => setState(() => _step = const _Choosing()),
+          onNewPhoto: _chooseAgain,
           onManual: () => context.pushReplacement(Routes.transaksiBaru),
         ),
-        _Reviewing(:final photo, :final receipt) => ReceiptReview(
+        _Recorded(:final occurredAt) => _AlreadyRecorded(
+          onHistory: () => _showRecorded(occurredAt),
+          onAnother: _chooseAgain,
+        ),
+        _ReviewingReceipt(:final photo, :final receipt) => ReceiptReview(
+          // Another photo is another review.
+          key: ValueKey(step.transactionId),
           initial: receipt,
           photo: photo,
           wallets: ref.watch(walletsProvider).value ?? const [],
           categories: ref.watch(categoriesProvider).value ?? const [],
           now: ref.watch(clockProvider),
-          onSubmit: (receipt) => _save(step, receipt),
+          onSubmit: (receipt) => _save(
+            step,
+            (repository) =>
+                repository.save(step.transactionId, step.extractionId, receipt),
+          ),
+        ),
+        _ReviewingProof(:final photo, :final proof) => ProofReview(
+          key: ValueKey(step.transactionId),
+          initial: proof,
+          photo: photo,
+          wallets: ref.watch(walletsProvider).value ?? const [],
+          categories: ref.watch(categoriesProvider).value ?? const [],
+          now: ref.watch(clockProvider),
+          onCreateWallet: () => context.push(Routes.dompetBaru),
+          onSubmit: (proof) => _save(
+            step,
+            (repository) => repository.saveProof(
+              step.transactionId,
+              step.extractionId,
+              proof,
+            ),
+          ),
         ),
       },
     );
@@ -222,7 +402,7 @@ class _StepPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SheetPage(
-      title: 'Scan struk',
+      title: 'Scan',
       onSave: null,
       saveLabel: null,
       body: Padding(
@@ -257,7 +437,10 @@ class _ChoosePhoto extends StatelessWidget {
             textStyle: AppTypography.button,
           ),
           icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Foto struk'),
+          label: const Text(
+            'Foto struk atau bukti',
+            textAlign: TextAlign.center,
+          ),
         ),
         OutlinedButton.icon(
           onPressed: onTake == null ? null : () => onTake(PhotoOrigin.gallery),
@@ -299,13 +482,41 @@ class _ReadingPhoto extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            'Membaca struk…',
+            'Membaca foto…',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(
               color: AppColors.of(context).ink,
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// A page that says one thing, with what the user can do about it.
+class _MessagePage extends StatelessWidget {
+  const _MessagePage({required this.message, required this.actions});
+
+  final String message;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return _StepPage(
+      children: [
+        Icon(Icons.receipt_long_outlined, size: 48, color: colors.ink3),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTypography.body.copyWith(color: colors.ink),
+          ),
+        ),
+        const SizedBox(height: 4),
+        ...actions,
       ],
     );
   }
@@ -325,32 +536,44 @@ class _ReadFailed extends StatelessWidget {
   final VoidCallback onManual;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return _StepPage(
-      children: [
-        Icon(Icons.receipt_long_outlined, size: 48, color: colors.ink3),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(color: colors.ink),
-          ),
-        ),
-        const SizedBox(height: 4),
-        FilledButton(
-          onPressed: onRetry,
-          style: FilledButton.styleFrom(minimumSize: _bigButton),
-          child: const Text('Coba lagi'),
-        ),
-        OutlinedButton(
-          onPressed: onNewPhoto,
-          style: OutlinedButton.styleFrom(minimumSize: _bigButton),
-          child: const Text('Foto ulang'),
-        ),
-        TextButton(onPressed: onManual, child: const Text('Catat manual')),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _MessagePage(
+    message: message,
+    actions: [
+      FilledButton(
+        onPressed: onRetry,
+        style: FilledButton.styleFrom(minimumSize: _bigButton),
+        child: const Text('Coba lagi'),
+      ),
+      OutlinedButton(
+        onPressed: onNewPhoto,
+        style: OutlinedButton.styleFrom(minimumSize: _bigButton),
+        child: const Text('Foto ulang'),
+      ),
+      TextButton(onPressed: onManual, child: const Text('Catat manual')),
+    ],
+  );
+}
+
+class _AlreadyRecorded extends StatelessWidget {
+  const _AlreadyRecorded({required this.onHistory, required this.onAnother});
+
+  final VoidCallback onHistory;
+  final VoidCallback onAnother;
+
+  @override
+  Widget build(BuildContext context) => _MessagePage(
+    message: 'Bukti ini sudah tercatat. Cek di Riwayat.',
+    actions: [
+      FilledButton(
+        onPressed: onHistory,
+        style: FilledButton.styleFrom(minimumSize: _bigButton),
+        child: const Text('Buka Riwayat'),
+      ),
+      OutlinedButton(
+        onPressed: onAnother,
+        style: OutlinedButton.styleFrom(minimumSize: _bigButton),
+        child: const Text('Scan yang lain'),
+      ),
+    ],
+  );
 }
