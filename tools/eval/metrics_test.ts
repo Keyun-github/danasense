@@ -88,9 +88,33 @@ Deno.test("scoreDocument: correct receipt", () => {
     occurred_at: true,
     merchant: true,
     reference_no: null,
+    admin_fee: null,
     items: { tp: 2, fp: 0, fn: 0 },
     total_validation_passed: true,
   });
+});
+
+Deno.test("scoreDocument: the admin fee of a transfer", () => {
+  const transfer: GroundTruth = { ...truth, doc_type: "bca_transfer", items: [], admin_fee: 2500 };
+  const read = (admin_fee: number) => normalizeDraft({ doc_type: "bca_transfer", admin_fee });
+  assertEquals(scoreDocument(read(2500), transfer, []).admin_fee, true);
+  assertEquals(scoreDocument(read(0), transfer, []).admin_fee, false);
+  assertEquals(scoreDocument(null, transfer, []).admin_fee, false);
+  // Not in the file: not scored, also when the model read a fee.
+  const { admin_fee: _, ...unknown } = transfer;
+  assertEquals(scoreDocument(read(2500), unknown, []).admin_fee, null);
+  assertEquals(scoreDocument(null, unknown, []).admin_fee, null);
+
+  const scores = [read(2500), read(0)].map((draft) => scoreDocument(draft, transfer, []));
+  assertEquals(summarize(scores).admin_fee, { correct: 1, total: 2, rate: 0.5 });
+});
+
+Deno.test("checkGroundTruth: admin_fee may be left out, but not be something else", () => {
+  const problem = ["admin_fee must be a whole number, 0 or more"];
+  assertEquals(checkGroundTruth({ ...truth, admin_fee: 0 }), []);
+  for (const admin_fee of ["2500", -1, 2500.5, null]) {
+    assertEquals(checkGroundTruth({ ...truth, admin_fee }), problem);
+  }
 });
 
 Deno.test("scoreDocument: failed call counts as wrong", () => {

@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { normalizeDateTime, normalizeDraft, parseRupiah } from "./normalize.ts";
+import { normalizeDateTime, normalizeDraft, parseRupiah, referenceKey } from "./normalize.ts";
 
 Deno.test("parseRupiah: Indonesian formats from PLAN.md", () => {
   assertEquals(parseRupiah("25.000"), 25000);
@@ -163,4 +163,11 @@ Deno.test("parseRupiah: more than 15 digits is unreadable", () => {
   for (const value of [1e15, -1e15, 1e24, "1000000000000000", "1.000.000.000.000.000"]) {
     assertEquals(parseRupiah(value), null, String(value));
   }
+});
+
+Deno.test("referenceKey: without spaces, null when nothing is left", () => {
+  assertEquals(referenceKey(" 2612 2312 40 "), "2612231240");
+  assertEquals(referenceKey("KBCA-12-1020"), "KBCA-12-1020");
+  assertEquals(referenceKey("  "), null);
+  assertEquals(referenceKey(null), null);
 });

@@ -215,9 +215,11 @@ export function formatReport(
   );
   lines.push("");
   lines.push(
-    "| Model | D7 | Total | F1 item (P / R) | Lolos cek total | Jenis dok | Tanggal | Merchant | No. ref | Error | Token in/out/thought | Biaya/scan (jika berbayar) | Latensi p50 / p95 |",
+    "| Model | D7 | Total | F1 item (P / R) | Lolos cek total | Jenis dok | Tanggal | Merchant | No. ref | Biaya admin | Error | Token in/out/thought | Biaya/scan (jika berbayar) | Latensi p50 / p95 |",
   );
-  lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+  lines.push(
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  );
   for (const r of results) {
     const s = r.overall;
     const items = s.items.f1 === null
@@ -228,7 +230,7 @@ export function formatReport(
     lines.push(
       `| \`${r.candidate.label}\` | ${verdict(r, meta.partial)} | ${frac(s.total)} | ${items} | ` +
         `${frac(s.total_validation)} | ${frac(s.doc_type)} | ${frac(s.occurred_at)} | ` +
-        `${frac(s.merchant)} | ${frac(s.reference_no)} | ${s.errors} | ` +
+        `${frac(s.merchant)} | ${frac(s.reference_no)} | ${frac(s.admin_fee)} | ${s.errors} | ` +
         `${Math.round(r.usage.avgInput)} / ${Math.round(r.usage.avgOutput)} / ${
           Math.round(r.usage.avgThought)
         } | ${cost} | ${lat(r.latencyMs.p50)} / ${lat(r.latencyMs.p95)} |`,

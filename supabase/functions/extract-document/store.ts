@@ -18,8 +18,10 @@ export interface ScanStore {
   hasActiveWallet(): Promise<boolean>;
   hasActiveExpenseCategory(): Promise<boolean>;
   countReadsSince(since: Date): Promise<number>;
-  /** The user's expenses of exactly `total`, at most DUPLICATE_WINDOW_MS from `at`. */
-  expensesNear(at: Date, total: number): Promise<RecentTransaction[]>;
+  /** Expenses and transfers of exactly `total`, at most DUPLICATE_WINDOW_MS from `at`. */
+  paymentsNear(at: Date, total: number): Promise<RecentTransaction[]>;
+  /** Amounts of the transactions with this `referenceKey`. */
+  totalsWithReference(key: string): Promise<number[]>;
   /** Returns the new row's id. */
   saveExtraction(row: NewExtraction): Promise<string>;
 }
@@ -63,20 +65,26 @@ export function supabaseStore(client: SupabaseClient): ScanStore {
       return answer.count;
     },
 
-    async expensesNear(at, total) {
+    async paymentsNear(at, total) {
       const iso = (offset: number) => new Date(at.getTime() + offset).toISOString();
       const answer = await client.from("transactions")
-        .select("merchant_or_party, total_amount, occurred_at")
-        .eq("type", "expense").eq("total_amount", total)
+        .select("total_amount, occurred_at")
+        .in("type", ["expense", "transfer"]).eq("total_amount", total)
         .gte("occurred_at", iso(-DUPLICATE_WINDOW_MS)).lte("occurred_at", iso(DUPLICATE_WINDOW_MS))
         // The user is already waiting for the AI, and this is only for a warning.
         .retry(false);
       check(answer);
       return (answer.data ?? []).map((row) => ({
-        merchant: row.merchant_or_party,
         total: row.total_amount,
         occurred_at: row.occurred_at,
       }));
+    },
+
+    async totalsWithReference(key) {
+      const answer = await client.from("transactions")
+        .select("total_amount").eq("reference_no", key).retry(false);
+      check(answer);
+      return (answer.data ?? []).map((row) => row.total_amount);
     },
 
     async saveExtraction(row) {

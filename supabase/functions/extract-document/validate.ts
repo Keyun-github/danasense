@@ -21,12 +21,12 @@ export type WarningCode =
   | "TOTAL_MISMATCH"
   | `ITEM_MISMATCH:${number}`
   | "DATE_SUSPICIOUS"
+  | "ALREADY_RECORDED"
   | "POSSIBLE_DUPLICATE"
   | "TRANSFER_NOT_SUCCESS"
   | `LOW_CONFIDENCE:${ConfidenceField}`;
 
 export interface RecentTransaction {
-  merchant: string | null;
   total: number;
   /** ISO 8601 with offset. */
   occurred_at: string;
@@ -34,9 +34,9 @@ export interface RecentTransaction {
 
 export interface ValidationContext {
   now: Date;
-  /** reference_no values the user already saved. */
-  existingReferenceNos?: Iterable<string>;
-  /** The user's transactions around the draft's time (for merchant + total duplicates). */
+  /** Amounts of the user's transactions with the draft's reference number. */
+  sameReferenceTotals?: number[];
+  /** The user's expenses and transfers around the draft's time. */
   recentTransactions?: RecentTransaction[];
 }
 
@@ -76,7 +76,12 @@ export function validateDraft(draft: Draft, ctx: ValidationContext): WarningCode
     }
   }
 
-  if (isPossibleDuplicate(draft, occurredMs, ctx)) warnings.push("POSSIBLE_DUPLICATE");
+  const sameReference = ctx.sameReferenceTotals ?? [];
+  if (draft.total !== null && sameReference.includes(draft.total)) {
+    warnings.push("ALREADY_RECORDED");
+  } else if (sameReference.length > 0 || isPaidNearby(draft, occurredMs, ctx)) {
+    warnings.push("POSSIBLE_DUPLICATE");
+  }
 
   if (draft.doc_type === "bca_transfer" && !isSuccessStatus(draft.transfer.status)) {
     warnings.push("TRANSFER_NOT_SUCCESS");
@@ -109,22 +114,10 @@ function confidenceApplies(draft: Draft, field: ConfidenceField): boolean {
   }
 }
 
-function sameMerchant(a: string | null, b: string | null): boolean {
-  if (a === null || b === null) return false;
-  const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-  return key(a) === key(b);
-}
-
-function isPossibleDuplicate(draft: Draft, occurredMs: number, ctx: ValidationContext): boolean {
-  if (draft.reference_no !== null && ctx.existingReferenceNos) {
-    for (const ref of ctx.existingReferenceNos) {
-      if (ref.trim() === draft.reference_no) return true;
-    }
-  }
-  if (draft.total === null || !Number.isFinite(occurredMs)) return false;
+/** The names are not compared: a shop and its QRIS proof often write them differently. */
+function isPaidNearby(draft: Draft, occurredMs: number, ctx: ValidationContext): boolean {
   return (ctx.recentTransactions ?? []).some((tx) =>
     tx.total === draft.total &&
-    sameMerchant(tx.merchant, draft.merchant_or_party) &&
     Math.abs(Date.parse(tx.occurred_at) - occurredMs) <= DUPLICATE_WINDOW_MS
   );
 }

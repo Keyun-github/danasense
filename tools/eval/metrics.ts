@@ -23,6 +23,8 @@ export interface GroundTruth {
   occurred_at: string | null;
   total: number | null;
   reference_no: string | null;
+  /** Transfers only; left out when unknown. */
+  admin_fee?: number;
   /** Receipts only; [] for transfers and QRIS. */
   items: GroundTruthItem[];
   /** true once the user has checked the values against the image. */
@@ -37,6 +39,7 @@ export interface DocScore {
   occurred_at: boolean | null;
   merchant: boolean | null;
   reference_no: boolean | null;
+  admin_fee: boolean | null;
   items: { tp: number; fp: number; fn: number } | null;
   /** Receipts only: the draft passed the TOTAL_MISMATCH check. */
   total_validation_passed: boolean | null;
@@ -129,6 +132,7 @@ export function scoreDocument(
       occurred_at: truth.occurred_at === null ? null : false,
       merchant: truth.merchant_or_party === null ? null : false,
       reference_no: truth.reference_no === null ? null : false,
+      admin_fee: truth.admin_fee === undefined ? null : false,
       items: isReceipt ? { tp: 0, fp: 0, fn: truth.items.length } : null,
       total_validation_passed: isReceipt ? false : null,
     };
@@ -145,6 +149,7 @@ export function scoreDocument(
     reference_no: truth.reference_no === null
       ? null
       : draft.reference_no?.trim() === truth.reference_no.trim(),
+    admin_fee: truth.admin_fee === undefined ? null : draft.admin_fee === truth.admin_fee,
     items: isReceipt ? matchItems(draft.items, truth.items) : null,
     total_validation_passed: isReceipt ? !warnings.includes("TOTAL_MISMATCH") : null,
   };
@@ -165,6 +170,7 @@ export interface Summary {
   occurred_at: FieldRate;
   merchant: FieldRate;
   reference_no: FieldRate;
+  admin_fee: FieldRate;
   items: {
     tp: number;
     fp: number;
@@ -201,6 +207,7 @@ export function summarize(scores: DocScore[], errors = 0): Summary {
     occurred_at: rate(scores.map((s) => s.occurred_at)),
     merchant: rate(scores.map((s) => s.merchant)),
     reference_no: rate(scores.map((s) => s.reference_no)),
+    admin_fee: rate(scores.map((s) => s.admin_fee)),
     items: { tp, fp, fn, precision, recall, f1 },
     total_validation: rate(scores.map((s) => s.total_validation_passed)),
   };
@@ -231,6 +238,11 @@ export function checkGroundTruth(value: unknown): string[] {
   }
   if (v.total !== null && !Number.isInteger(v.total)) {
     problems.push("total must be integer or null");
+  }
+  if (
+    v.admin_fee !== undefined && !(Number.isInteger(v.admin_fee) && (v.admin_fee as number) >= 0)
+  ) {
+    problems.push("admin_fee must be a whole number, 0 or more");
   }
   if (!Array.isArray(v.items)) {
     problems.push("items must be an array");

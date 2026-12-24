@@ -109,22 +109,38 @@ Deno.test("DATE_SUSPICIOUS: future or older than one year", () => {
   ]);
 });
 
-Deno.test("POSSIBLE_DUPLICATE: same reference_no", () => {
-  const warnings = validateDraft(transfer(), { now: NOW, existingReferenceNos: ["REF-123"] });
-  assertEquals(warnings, ["POSSIBLE_DUPLICATE"]);
-  assertEquals(validateDraft(transfer(), { now: NOW, existingReferenceNos: ["REF-999"] }), []);
+Deno.test("the same number and amount is already recorded", () => {
+  // Also paid within 5 minutes: one warning is enough.
+  const recentTransactions = [{ total: 150000, occurred_at: "2026-12-18T09:00:00+07:00" }];
+  assertEquals(
+    validateDraft(transfer(), {
+      now: NOW,
+      sameReferenceTotals: [99000, 150000],
+      recentTransactions,
+    }),
+    ["ALREADY_RECORDED"],
+  );
 });
 
-Deno.test("POSSIBLE_DUPLICATE: same merchant + total within 5 minutes", () => {
-  const recent = (occurred_at: string, merchant = "indomaret ") => ({
+Deno.test("the same number with another amount is only a warning", () => {
+  const warningsFor = (sameReferenceTotals: number[], overrides = {}) =>
+    validateDraft(transfer(overrides), { now: NOW, sameReferenceTotals });
+  assertEquals(warningsFor([99000]), ["POSSIBLE_DUPLICATE"]);
+  assertEquals(warningsFor([]), []);
+  // The amount could not be read, so it cannot be compared.
+  assertEquals(warningsFor([150000], { total: null }), ["POSSIBLE_DUPLICATE"]);
+});
+
+Deno.test("POSSIBLE_DUPLICATE: same total within 5 minutes, whatever the name", () => {
+  const paidAt = (occurred_at: string, total = 21450) => ({
     now: NOW,
-    recentTransactions: [{ merchant, total: 21450, occurred_at }],
+    recentTransactions: [{ total, occurred_at }],
   });
-  assertEquals(validateDraft(receipt(), recent("2026-12-18T17:42:00+07:00")), [
+  assertEquals(validateDraft(receipt(), paidAt("2026-12-18T17:42:00+07:00")), [
     "POSSIBLE_DUPLICATE",
   ]);
-  assertEquals(validateDraft(receipt(), recent("2026-12-18T17:44:00+07:00")), []);
-  assertEquals(validateDraft(receipt(), recent("2026-12-18T17:38:00+07:00", "Alfamart")), []);
+  assertEquals(validateDraft(receipt(), paidAt("2026-12-18T17:44:00+07:00")), []);
+  assertEquals(validateDraft(receipt(), paidAt("2026-12-18T17:38:00+07:00", 21451)), []);
 });
 
 Deno.test("TRANSFER_NOT_SUCCESS: status must mention Berhasil/Sukses/Success", () => {

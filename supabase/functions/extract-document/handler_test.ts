@@ -33,6 +33,23 @@ const WARUNG_SARI = {
   field_confidence: { total: 0.95, items: 0.95, occurred_at: 0.95, reference_no: 0.95 },
 };
 
+/** The account number is made up. */
+const TO_BUDI = {
+  doc_type: "bca_transfer",
+  merchant_or_party: "BUDI SANTOSO",
+  occurred_at: "2026-12-23T12:38:00",
+  admin_fee: 2500,
+  total: 250000,
+  reference_no: "2612 2312 40",
+  transfer: {
+    bca_format: "m-BCA",
+    to_account: "1234567890",
+    to_name: "BUDI SANTOSO",
+    note: "kos 1234567890",
+    status: "m-Transfer: BERHASIL",
+  },
+};
+
 const BODY = { image_base64: "AAAA", mime_type: "image/jpeg", doc_type_hint: "receipt" };
 
 interface Options {
@@ -54,6 +71,7 @@ async function run(o: Options) {
   const saved: NewExtraction[] = [];
   const extractCalls: { spec: ModelSpec; req: BaseRequest }[] = [];
   const nearCalls: [string, number][] = [];
+  const referenceCalls: string[] = [];
   const readsSince: string[] = [];
   const store: ScanStore = {
     hasActiveWallet: () => Promise.resolve(true),
@@ -62,8 +80,12 @@ async function run(o: Options) {
       readsSince.push(since.toISOString());
       return Promise.resolve(0);
     },
-    expensesNear: (at, total) => {
+    paymentsNear: (at, total) => {
       nearCalls.push([at.toISOString(), total]);
+      return Promise.resolve([]);
+    },
+    totalsWithReference: (key) => {
+      referenceCalls.push(key);
       return Promise.resolve([]);
     },
     saveExtraction: (row) => {
@@ -99,6 +121,7 @@ async function run(o: Options) {
     saved,
     extractCalls,
     nearCalls,
+    referenceCalls,
     readsSince,
     bodyUsed: req.bodyUsed,
   };
@@ -267,10 +290,9 @@ Deno.test("the same receipt two minutes earlier: possible duplicate", async () =
   const nearCalls: [string, number][] = [];
   const r = await run({
     store: {
-      expensesNear: (at, total) => {
+      paymentsNear: (at, total) => {
         nearCalls.push([at.toISOString(), total]);
         return Promise.resolve([{
-          merchant: "Warung Sari",
           total: 92900,
           occurred_at: "2026-12-23T05:36:00+00:00",
         }]);
@@ -283,7 +305,7 @@ Deno.test("the same receipt two minutes earlier: possible duplicate", async () =
 
 Deno.test("a failed duplicate check does not throw the read away", async () => {
   const r = await run({
-    store: { expensesNear: () => Promise.reject(new StoreError("57014")) },
+    store: { paymentsNear: () => Promise.reject(new StoreError("57014")) },
   });
   assertEquals([r.status, r.body.warnings], [200, ["TOTAL_MISMATCH"]]);
   assertEquals(r.saved.length, 1);
@@ -291,7 +313,7 @@ Deno.test("a failed duplicate check does not throw the read away", async () => {
 });
 
 for (const field of ["occurred_at", "total"] as const) {
-  Deno.test(`no ${field}: no duplicate check, still a draft`, async () => {
+  Deno.test(`no ${field}: not compared by time, still a draft`, async () => {
     const r = await run({ raw: { ...WARUNG_SARI, [field]: null } });
     assertEquals([r.status, r.body.draft[field]], [200, null]);
     assertEquals(r.nearCalls, []);
@@ -302,4 +324,55 @@ Deno.test("a document that is not a receipt is an answer, not an error", async (
   const r = await run({ raw: { ...WARUNG_SARI, doc_type: "unknown" } });
   assertEquals([r.status, r.body.warnings], [200, ["UNSUPPORTED_DOCUMENT"]]);
   assertEquals(r.saved.map((row) => row.doc_type), ["unknown"]);
+});
+
+Deno.test("a full account number leaves the function nowhere", async () => {
+  const r = await run({ raw: TO_BUDI });
+  assertEquals(r.status, 200);
+  assertEquals(JSON.stringify([r.body, r.saved, r.logs]).includes("1234567890"), false);
+  assertEquals(r.body.draft.transfer.to_account, "••••7890");
+  assertEquals(r.saved[0].raw_json, r.body.draft);
+});
+
+Deno.test("a proof asks for its number without spaces, a receipt never does", async () => {
+  const bca = await run({ raw: TO_BUDI });
+  assertEquals([bca.status, bca.body.warnings], [200, []]);
+  assertEquals(bca.referenceCalls, ["2612231240"]);
+  const qris = { ...TO_BUDI, doc_type: "qris_payment", transfer: {} };
+  assertEquals((await run({ raw: qris })).referenceCalls, ["2612231240"]);
+
+  const receipt = { ...WARUNG_SARI, reference_no: "INV-1" };
+  assertEquals((await run({ raw: receipt })).referenceCalls, []);
+});
+
+Deno.test("a proof without a number is still an answer", async () => {
+  const r = await run({ raw: { ...TO_BUDI, reference_no: null } });
+  assertEquals([r.status, r.referenceCalls], [200, []]);
+});
+
+Deno.test("already recorded is an answer, not an error", async () => {
+  const r = await run({
+    raw: TO_BUDI,
+    store: { totalsWithReference: () => Promise.resolve([250000]) },
+  });
+  assertEquals([r.status, r.body.warnings], [200, ["ALREADY_RECORDED"]]);
+  assertEquals(r.saved[0].warnings, ["ALREADY_RECORDED"]);
+});
+
+Deno.test("when one duplicate check fails, the other still counts", async () => {
+  const down = () => Promise.reject(new StoreError("57014"));
+  const recorded = await run({
+    raw: TO_BUDI,
+    store: { paymentsNear: down, totalsWithReference: () => Promise.resolve([250000]) },
+  });
+  const near = [{ total: 250000, occurred_at: "2026-12-23T05:36:00+00:00" }];
+  const possible = await run({
+    raw: TO_BUDI,
+    store: { totalsWithReference: down, paymentsNear: () => Promise.resolve(near) },
+  });
+  assertEquals([recorded.status, recorded.body.warnings], [200, ["ALREADY_RECORDED"]]);
+  assertEquals([possible.status, possible.body.warnings], [200, ["POSSIBLE_DUPLICATE"]]);
+  for (const r of [recorded, possible]) {
+    assertEquals(r.logs, [{ code: "OK", ms: 0, tokens: USAGE, cause: "db_57014" }]);
+  }
 });

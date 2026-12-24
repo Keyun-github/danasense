@@ -59,24 +59,23 @@ Deno.test("countReadsSince counts extractions from that moment", async () => {
   ]);
 });
 
-Deno.test("expensesNear looks for the same total, 5 minutes either way", async () => {
+Deno.test("paymentsNear looks for the same total, 5 minutes either way", async () => {
   const seenAt = "2026-12-23T05:36:00+00:00";
   const { store, seen } = storeOn(() =>
-    Response.json([{
-      merchant_or_party: "Warung Sari",
-      total_amount: 92900,
-      occurred_at: seenAt,
-    }])
+    Response.json([{ total_amount: 92900, occurred_at: seenAt }])
   );
   // searchParams would keep only one of the two occurred_at filters.
-  assertEquals(await store.expensesNear(new Date("2026-12-23T05:38:00Z"), 92900), [
-    { merchant: "Warung Sari", total: 92900, occurred_at: seenAt },
+  assertEquals(await store.paymentsNear(new Date("2026-12-23T05:38:00Z"), 92900), [
+    { total: 92900, occurred_at: seenAt },
   ]);
   assertEquals([seen[0].method, seen[0].path], ["GET", "/rest/v1/transactions"]);
-  assertEquals([seen[0].params.type, seen[0].params.total_amount], ["eq.expense", "eq.92900"]);
+  assertEquals([seen[0].params.type, seen[0].params.total_amount], [
+    "in.(expense,transfer)",
+    "eq.92900",
+  ]);
 });
 
-Deno.test("expensesNear sends both ends of the window", async () => {
+Deno.test("paymentsNear sends both ends of the window", async () => {
   let url = "";
   const client = createClient("http://supabase.test", "k", {
     global: {
@@ -87,9 +86,19 @@ Deno.test("expensesNear sends both ends of the window", async () => {
     },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  await supabaseStore(client).expensesNear(new Date("2026-12-23T05:38:00Z"), 1);
+  await supabaseStore(client).paymentsNear(new Date("2026-12-23T05:38:00Z"), 1);
   assertEquals(url.includes("occurred_at=gte.2026-12-23T05:33:00.000Z"), true, url);
   assertEquals(url.includes("occurred_at=lte.2026-12-23T05:43:00.000Z"), true, url);
+});
+
+Deno.test("totalsWithReference asks for that number", async () => {
+  const { store, seen } = storeOn(() => Response.json([{ total_amount: 150000 }]));
+  assertEquals(await store.totalsWithReference("R1"), [150000]);
+  assertEquals([seen[0].method, seen[0].path, seen[0].params.reference_no], [
+    "GET",
+    "/rest/v1/transactions",
+    "eq.R1",
+  ]);
 });
 
 const ROW: NewExtraction = {
@@ -127,8 +136,9 @@ Deno.test("a missing count is an error, not zero reads", async () => {
   assertEquals(error.code, "no_count");
 });
 
-Deno.test("the duplicate check does not wait for a database that is down", async () => {
+Deno.test("the duplicate checks do not wait for a database that is down", async () => {
   const { store, seen } = storeOn(() => new Response(null, { status: 503 }));
-  await assertRejects(() => store.expensesNear(new Date(0), 1), StoreError);
-  assertEquals(seen.length, 1);
+  await assertRejects(() => store.paymentsNear(new Date(0), 1), StoreError);
+  await assertRejects(() => store.totalsWithReference("R1"), StoreError);
+  assertEquals(seen.length, 2);
 });

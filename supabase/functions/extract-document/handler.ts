@@ -4,7 +4,8 @@
 // Answers {extraction_id, draft, warnings}, or {code} with one of ErrorCode. The
 // app turns the codes into Indonesian text.
 
-import { normalizeDraft } from "./normalize.ts";
+import { maskAccount } from "./mask.ts";
+import { normalizeDraft, referenceKey } from "./normalize.ts";
 import {
   type BaseRequest,
   ExtractError,
@@ -49,7 +50,7 @@ export interface LogEntry {
   tokens?: TokenUsage;
   /**
    * A short code, never a message: "auth_…", "ai_http_401", "ai_output", "db_42501", "config",
-   * "unexpected". With "OK": why the check for a duplicate did not run.
+   * "unexpected". With "OK": why a check for a duplicate did not run.
    */
   cause?: string;
 }
@@ -99,14 +100,21 @@ export async function handleExtract(req: Request, deps: ScanDeps): Promise<Respo
     const answer = await deps.extract(spec, { ...input, ...AI_LIMITS, apiKey });
     tokens = answer.usage;
 
-    const draft = normalizeDraft(answer.raw);
-    // Only for a warning: when it fails, the user still gets what was read.
+    // From here on the full account number is gone: not stored, not sent, not logged.
+    const draft = maskAccount(normalizeDraft(answer.raw));
+    // Only for a warning: when a check fails, the user still gets what was read.
     let skipped: string | undefined;
-    const recentTransactions = await similarExpenses(store, draft).catch((error) => {
-      skipped = toRefusal(error).reason;
-      return [];
-    });
-    const warnings = validateDraft(draft, { now: deps.now(), recentTransactions });
+    const orNothing = <T>(found: Promise<T[]>) =>
+      found.catch((error): T[] => {
+        skipped = toRefusal(error).reason;
+        return [];
+      });
+    const [sameReferenceTotals, recentTransactions] = await Promise.all([
+      orNothing(sameReferenceTotalsOf(store, draft)),
+      orNothing(similarPayments(store, draft)),
+    ]);
+    const now = deps.now();
+    const warnings = validateDraft(draft, { now, sameReferenceTotals, recentTransactions });
     const extraction_id = await store.saveExtraction({
       doc_type: draft.doc_type,
       model: deps.modelSpec,
@@ -183,10 +191,20 @@ function readConfig(deps: ScanDeps): { spec: ModelSpec; apiKey: string } {
   return { spec, apiKey };
 }
 
-/** Expenses that may be this receipt, recorded earlier. */
-function similarExpenses(store: ScanStore, draft: Draft): Promise<RecentTransaction[]> {
+/**
+ * What was recorded earlier with the number of this proof. Not for receipts: shops start their
+ * numbers again every day.
+ */
+function sameReferenceTotalsOf(store: ScanStore, draft: Draft): Promise<number[]> {
+  const isProof = draft.doc_type === "bca_transfer" || draft.doc_type === "qris_payment";
+  const key = isProof ? referenceKey(draft.reference_no) : null;
+  return key === null ? Promise.resolve([]) : store.totalsWithReference(key);
+}
+
+/** Payments that may be this document, recorded earlier. */
+function similarPayments(store: ScanStore, draft: Draft): Promise<RecentTransaction[]> {
   if (draft.occurred_at === null || draft.total === null) return Promise.resolve([]);
-  return store.expensesNear(new Date(draft.occurred_at), draft.total);
+  return store.paymentsNear(new Date(draft.occurred_at), draft.total);
 }
 
 function toRefusal(error: unknown): Refusal {

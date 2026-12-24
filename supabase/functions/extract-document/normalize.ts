@@ -223,6 +223,11 @@ function confidences(value: unknown): Draft["field_confidence"] {
   return out;
 }
 
+/** How a reference number is stored and compared: without spaces. Null when nothing is left. */
+export function referenceKey(reference: string | null): string | null {
+  return reference?.replace(/\s+/g, "") || null;
+}
+
 /** Normalizes Gemini's parsed JSON into a Draft. Accepts anything. */
 export function normalizeDraft(raw: unknown): Draft {
   const r = asRecord(raw);

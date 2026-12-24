@@ -102,6 +102,7 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
     occurred_at: true,
     merchant: true,
     reference_no: null,
+    admin_fee: true,
     items: { tp: 9, fp: 1, fn: 0 },
     total_validation_passed: true,
   }]);
@@ -133,6 +134,9 @@ Deno.test("formatReport shows D7 verdict and per-type totals", () => {
     },
   );
   assertStringIncludes(md, "| `gemini-helium:minimal` | ✅ | 100.0% (1/1) |");
+  assertStringIncludes(md, "| No. ref | Biaya admin | Error |");
+  // No reference number in the document, one correct fee, no failed calls.
+  assertStringIncludes(md, "| – | 100.0% (1/1) | 0 |");
   assertStringIncludes(md, "$0.0053");
   assertStringIncludes(md, "| Model | receipt |");
 });
@@ -144,6 +148,7 @@ Deno.test("formatReport marks incomplete runs and explains how to resume", () =>
     occurred_at: true,
     merchant: true,
     reference_no: true,
+    admin_fee: null,
     items: null,
     total_validation_passed: null,
   }]);
@@ -189,6 +194,7 @@ function partialResult(over: Partial<CandidateResult>): CandidateResult {
     occurred_at: true,
     merchant: true,
     reference_no: true,
+    admin_fee: null,
     items: null,
     total_validation_passed: null,
   }]);
