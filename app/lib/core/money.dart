@@ -14,6 +14,9 @@ final _grouped = NumberFormat.decimalPattern('id_ID');
 String formatRupiah(int amount) =>
     '${amount < 0 ? '-' : ''}Rp${_grouped.format(amount.abs())}';
 
+/// `1302` -> `1.302`, for a number that is not money.
+String formatCount(int count) => _grouped.format(count);
+
 /// Drops the `,00` of a pasted `25.000,00`, and the `.00` of `25,000.00` as
 /// m-BCA writes it. A lone dot always groups thousands: that is what the field
 /// itself shows, also halfway through a backspace (`25.00`).

@@ -3,6 +3,7 @@ import 'package:danasense/core/clock.dart';
 import 'package:danasense/features/auth/data/auth_repository.dart';
 import 'package:danasense/features/budgets/data/budget_repository.dart';
 import 'package:danasense/features/categories/data/category_repository.dart';
+import 'package:danasense/features/export/data/file_saver.dart';
 import 'package:danasense/features/reports/data/report_repository.dart';
 import 'package:danasense/features/scan/data/receipt_photo_source.dart';
 import 'package:danasense/features/scan/data/scan_repository.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_auth_repository.dart';
 import 'fake_budget_repository.dart';
 import 'fake_category_repository.dart';
+import 'fake_file_saver.dart';
 import 'fake_photo_source.dart';
 import 'fake_report_repository.dart';
 import 'fake_scan_repository.dart';
@@ -37,6 +39,7 @@ Future<void> pumpApp(
   FakeScanRepository? scans,
   FakePhotoSource? photos,
   FakeSharedPhotoSource? shared,
+  FakeFileSaver? files,
   DateTime Function()? now,
   Size size = const Size(400, 800),
 }) async {
@@ -73,6 +76,7 @@ Future<void> pumpApp(
         sharedPhotoSourceProvider.overrideWithValue(
           shared ?? FakeSharedPhotoSource(),
         ),
+        fileSaverProvider.overrideWithValue(files ?? FakeFileSaver()),
         clockProvider.overrideWithValue(
           now ?? () => DateTime(2026, 12, 19, 14, 5),
         ),

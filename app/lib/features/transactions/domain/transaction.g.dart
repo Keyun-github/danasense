@@ -29,6 +29,7 @@ _Transaction _$TransactionFromJson(Map<String, dynamic> json) => _Transaction(
       .toList(),
   source: json['source'] as String? ?? 'manual',
   relatedTransactionId: json['related_transaction_id'] as String?,
+  referenceNo: json['reference_no'] as String?,
 );
 
 const _$TransactionTypeEnumMap = {

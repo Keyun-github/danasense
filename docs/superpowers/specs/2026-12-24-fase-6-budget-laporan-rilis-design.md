@@ -176,6 +176,15 @@ transaksi dibaca, pemilih tempat simpan Android terbuka dengan nama `danasense-2
 muncul "128 transaksi disimpan." Batal memilih tempat tidak menampilkan apa pun. Tanpa transaksi:
 "Belum ada transaksi untuk diekspor."
 
+**Pilihan tambahan dari rencana Bagian 2** (disetujui user 24 Desember 2026, "Setuju, mulai kerjakan
+Bagian 2"; yang menyangkut isi berkas ada di Bagian 9)
+
+1. Selama data dibaca, "Menyiapkan CSV…" tampil di bawah. Aplikasi tetap bisa dipakai, dan "Ekspor
+   CSV" tidak bisa diketuk dua kali.
+2. Berkas yang belum lengkap dihapus. Kalau tidak bisa dihapus: "CSV gagal disimpan dan berkasnya
+   belum lengkap. Hapus berkas itu, lalu coba lagi."
+3. Kalau user keluar dari akun selama data dibaca, tidak ada yang disimpan.
+
 ## 9. Isi CSV
 
 - Satu baris per kategori. Struk yang dipecah menjadi beberapa baris dengan ID transaksi yang sama.
@@ -183,15 +192,20 @@ muncul "128 transaksi disimpan." Batal memilih tempat tidak menampilkan apa pun.
 - Kolom: `Tanggal`, `Jam`, `Jenis`, `Dompet`, `Dompet tujuan`, `Kategori`, `Sub-kategori`,
   `Keterangan`, `Toko/Penerima`, `Catatan`, `Jumlah`, `Sumber`, `No. referensi`, `ID transaksi`.
 - `Jumlah` berupa angka bulat tanpa titik dan selalu positif; arahnya ada di `Jenis`.
-- Tanggal `2026-12-24` dan jam `10.07` memakai waktu HP, sama dengan Riwayat.
+- Tanggal `2026-12-24` dan jam `10:07` memakai waktu HP, sama dengan Riwayat. Jamnya memakai titik
+  dua, bukan titik: Google Sheets dengan pengaturan Amerika membaca `10.10` sebagai angka 10,1.
 - UTF-8 dengan penanda BOM, pemisah titik koma, dan akhir baris CRLF. Excel dengan pengaturan
   Indonesia membacanya langsung ke kolom, dan Google Sheets mengenalinya sendiri.
-- Teks yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi tanda petik satu di depan. Nama toko
-  berasal dari gambar, jadi tidak boleh berjalan sebagai rumus di Excel.
+- Teks yang diawali `=`, `+`, `-`, `@`, tab, CR, LF, atau bentuk lebar `＝ ＋ － ＠` diberi tanda petik
+  satu di depan. Nama toko berasal dari gambar, jadi tidak boleh berjalan sebagai rumus di Excel.
+- Teks yang hanya berisi angka juga diberi tanda petik satu kalau diawali `0` atau lebih dari 15
+  digit. Tanpa itu, nomor referensi yang panjang dibulatkan.
 - Urut dari yang paling lama.
 - Supabase hanya mengirim sebagian baris per permintaan, jadi transaksi dibaca bertahap sampai habis.
   Jumlah yang terbaca dicocokkan dengan jumlah di database; kalau berbeda, ekspor gagal dengan pesan
   dan tidak ada berkas yang dibuat.
+- Pembacaan berjalan menurut ID transaksi, bukan nomor baris, supaya tidak ada yang terlewat saat HP
+  lain menghapus transaksi. Baris kategori tiap transaksi juga harus sama dengan totalnya.
 
 ## 10. Perubahan database
 

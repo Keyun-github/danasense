@@ -12,14 +12,16 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /**
- * Hands a photo from the share menu to Dart (`shared_photo_source.dart`). The photo stays in memory:
- * nothing here writes a file or a log line.
+ * Hands a photo from the share menu to Dart (`shared_photo_source.dart`), and a CSV file from Dart to
+ * [CsvSaver]. The photo stays in memory: nothing here writes a file or a log line.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
 
     /** The newest share that Dart has not asked for yet. */
     private var waiting: Intent? = null
+
+    private val csvSaver = CsvSaver(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // An activity that comes back, or is opened from recent apps, has its old intent again.
@@ -34,6 +36,23 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 if (call.method == "take") take(result) else result.notImplemented()
             }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.danasense.app/export")
+            .setMethodCallHandler { call, result ->
+                val name = call.argument<String>("name")
+                val bytes = call.argument<ByteArray>("bytes")
+                if (call.method == "save" && name != null && bytes != null) {
+                    csvSaver.save(name, bytes, result)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    @Deprecated("Deprecated in Java") // FlutterActivity has no newer way.
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!csvSaver.onActivityResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

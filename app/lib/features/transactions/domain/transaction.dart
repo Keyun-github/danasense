@@ -51,6 +51,9 @@ abstract class Transaction with _$Transaction {
     /// For an admin fee: the transfer it belongs to, which takes it along when
     /// it is deleted.
     String? relatedTransactionId,
+
+    /// Printed on a proof. Only read by `listAll`.
+    String? referenceNo,
   }) = _Transaction;
 
   const Transaction._();

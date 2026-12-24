@@ -13,6 +13,7 @@ import 'features/budgets/data/budget_repository.dart';
 import 'features/budgets/data/supabase_budget_repository.dart';
 import 'features/categories/data/category_repository.dart';
 import 'features/categories/data/supabase_category_repository.dart';
+import 'features/export/data/file_saver.dart';
 import 'features/reports/data/report_repository.dart';
 import 'features/reports/data/supabase_report_repository.dart';
 import 'features/scan/data/device_photo_source.dart';
@@ -73,6 +74,7 @@ Future<void> main() async {
         reportRepositoryProvider.overrideWithValue(
           SupabaseReportRepository(client),
         ),
+        fileSaverProvider.overrideWithValue(const ChannelFileSaver()),
         scanRepositoryProvider.overrideWithValue(
           SupabaseScanRepository(client),
         ),

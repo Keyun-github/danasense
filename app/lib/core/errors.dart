@@ -72,6 +72,12 @@ class AppFailure implements Exception {
   String toString() => 'AppFailure($code): $message';
 }
 
+/// What an export read does not fit together, because another phone wrote to the
+/// same data meanwhile.
+const changedWhileReading = AppFailure(
+  'Data berubah saat dibaca. Coba ekspor lagi.',
+);
+
 /// Runs a database call so that it can only throw [AppFailure].
 Future<T> guardDb<T>(Future<T> Function() call) async {
   try {

@@ -59,10 +59,12 @@ Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 - `app/lib/core/widgets/glass/` — komponen kaca: permukaan kaca, menu kaca, halaman bergaya lembar, kepala judul besar. Menu bawah ada di `app/lib/app/floating_tab_bar.dart`.
 - `app/lib/core/widgets/solid/` — komponen padat: permukaan padat, kotak daftar, baris "Diarsipkan", tombol bulat, chip filter, segmented, sel form.
 - `app/assets/fonts/plus_jakarta_sans/` — Plus Jakarta Sans 2.7.1 (Tokotype), lisensi SIL OFL 1.1.
-- `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions, scan, budgets, reports.
+- `app/lib/features/` — fitur per folder: auth, onboarding, wallets, categories, home, transactions, scan, budgets, reports, export.
 - `app/lib/features/reports/` — Laporan. `domain/month_report.dart` berisi semua hitungan (sisa budget, sub-kategori ke induk, persen, tren) tanpa Flutter; `application/report_data.dart` dipakai bersama oleh Beranda dan Laporan, supaya angkanya tidak pernah berbeda. Grafik digambar dengan kotak biasa, tanpa paket.
 - `app/lib/features/budgets/` — simpan, hapus, dan salin budget; tampilan Budget dan lembar isinya.
 - `app/lib/features/scan/` — scan struk, bukti BCA, dan bukti QRIS. `domain/receipt_draft.dart` dan `domain/proof_draft.dart` berisi aturan layar Periksa (selisih, pembagian ke tiap barang, status transfer, biaya admin, isi yang disimpan) tanpa Flutter; `data/` berisi kamera/galeri, foto dari menu Bagikan, dan panggilan ke server; `presentation/scan_screen.dart` berisi semua keadaan layar Scan. Foto hanya ada di memori.
+- `app/lib/features/export/` — ekspor CSV dari menu Akun. `domain/transactions_csv.dart` menyusun isi berkas tanpa Flutter; `application/csv_export.dart` membaca, menyusun, lalu menyimpan. Pembacaan lengkap atau gagal: `listAll` di repositori transaksi.
+- Simpan berkas (Android) — `CsvSaver.kt` (channel `com.danasense.app/export`) membuka layar simpan Android dan menulis langsung ke berkas pilihan user. Tanpa salinan sementara dan tanpa log; berkas yang belum lengkap dihapus.
 - Menu Bagikan (Android) — `MainActivity.kt` menerima gambar (channel `com.danasense.app/share`), `features/scan/data/shared_photo_source.dart` memperkecilnya, dan `app/lib/app/shared_photo_gate.dart` membuka layar Scan. Tanpa berkas dan tanpa log.
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, simpan struk Fase 4: `receipt_rpc`, simpan bukti Fase 5: `proof_rpc`, dan budget serta laporan Fase 6: `reports`).

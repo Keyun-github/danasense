@@ -24,7 +24,7 @@ class FakeTransactionRepository implements TransactionRepository {
   /// The next write is saved, but its reply never arrives.
   bool loseNextReply = false;
 
-  /// [listBetween] throws this while it is set.
+  /// [listBetween] and [listAll] throw this while it is set.
   AppFailure? listError;
 
   /// `FakeReportRepository`, which adds up [stored], throws this while it is set.
@@ -60,6 +60,13 @@ class FakeTransactionRepository implements TransactionRepository {
     if (listError != null) throw listError!;
     return _between(from, to)
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+  }
+
+  @override
+  Future<List<Transaction>> listAll() async {
+    if (holdReads != null) await holdReads!.future;
+    if (listError != null) throw listError!;
+    return [...stored]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
   }
 
   @override

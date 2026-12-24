@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:danasense/core/dates.dart';
@@ -21,7 +22,7 @@ import '../helpers/fixtures.dart';
 /// Checks the requests the repositories send, without a server.
 void main() {
   late List<http.Request> requests;
-  late http.Response Function() respond;
+  late FutureOr<http.Response> Function() respond;
   late SupabaseClient client;
 
   setUp(() {
@@ -33,11 +34,11 @@ void main() {
       authOptions: const AuthClientOptions(autoRefreshToken: false),
       httpClient: MockClient((request) async {
         requests.add(request);
-        final response = respond();
+        final response = await respond();
         return http.Response(
           response.body,
           response.statusCode,
-          headers: {'content-type': 'application/json'},
+          headers: {'content-type': 'application/json', ...response.headers},
           request: request,
         );
       }),
@@ -216,6 +217,164 @@ void main() {
       ('qris', null),
     ]);
     expect(list.map((t) => t.mayHaveFee), [true, false, false]);
+  });
+
+  group('transactions: every one of them', () {
+    const changed = 'Data berubah saat dibaca. Coba ekspor lagi.';
+
+    Map<String, Object?> row(
+      String id, {
+      String occurredAt = '2026-12-19T05:00:00+00:00',
+      String type = 'expense',
+      int total = 63000,
+      List<int> lines = const [43000, 20000],
+      String? referenceNo,
+    }) => {
+      'id': id,
+      'type': type,
+      'wallet_id': 'w1',
+      'to_wallet_id': type == 'transfer' ? 'w2' : null,
+      'occurred_at': occurredAt,
+      'total_amount': total,
+      'merchant_or_party': null,
+      'note': null,
+      'source': 'manual',
+      'related_transaction_id': null,
+      'reference_no': referenceNo,
+      'transaction_lines': [
+        for (final (index, amount) in lines.indexed)
+          {
+            'id': '$id-$index',
+            'category_id': 'c1',
+            'description': null,
+            'amount': amount,
+            'sort_order': index,
+          },
+      ],
+    };
+
+    /// Answers with [pages] in order. The first one says that there are [total].
+    void answer(int total, List<List<Map<String, Object?>>> pages) {
+      final left = [...pages];
+      respond = () => http.Response(
+        jsonEncode(left.removeAt(0)),
+        200,
+        headers: {'content-range': '0-1/$total'},
+      );
+    }
+
+    Future<List<Transaction>> listAll() =>
+        SupabaseTransactionRepository(client, pageSize: 2).listAll();
+
+    Matcher failsWith(String message) =>
+        throwsA(isA<AppFailure>().having((f) => f.message, 'message', message));
+
+    test('the next page starts after the last ID', () async {
+      answer(3, [
+        [row('a'), row('b')],
+        [row('c')],
+      ]);
+      expect((await listAll()).map((t) => t.id), ['a', 'b', 'c']);
+      expect(requests.map((r) => r.url.path).toSet(), {
+        '/rest/v1/transactions',
+      });
+      final queries = [for (final r in requests) r.url.queryParameters];
+      expect(queries.map((q) => q['id']), [null, 'gt.b']);
+      expect(queries.map((q) => q['limit']), ['2', '2']);
+      for (final query in queries) {
+        expect(query['order'], startsWith('id.asc'));
+        expect(query['transaction_lines.order'], startsWith('sort_order.asc'));
+      }
+      final counted = [
+        for (final r in requests)
+          (r.headers['Prefer'] ?? '').contains('count=exact'),
+      ];
+      expect(counted, [true, false]);
+    });
+
+    test('oldest first', () async {
+      answer(4, [
+        [
+          row('a', occurredAt: '2026-12-20T05:00:00+00:00'),
+          row('b', occurredAt: '2026-11-01T05:00:00+00:00'),
+        ],
+        [
+          row('c', occurredAt: '2026-12-19T05:00:00+00:00'),
+          row('d', occurredAt: '2026-11-01T05:00:00+00:00'),
+        ],
+      ]);
+      expect((await listAll()).map((t) => t.id), ['b', 'd', 'c', 'a']);
+    });
+
+    test('the reference number is read', () async {
+      answer(1, [
+        [row('a', referenceNo: '123')],
+      ]);
+      expect((await listAll()).single.referenceNo, '123');
+      expect(
+        requests.single.url.queryParameters['select']!.split(','),
+        contains('reference_no'),
+      );
+    });
+
+    test('no transactions', () async {
+      respond = () =>
+          http.Response('[]', 200, headers: {'content-range': '*/0'});
+      expect(await listAll(), isEmpty);
+      expect(requests, hasLength(1));
+    });
+
+    test('a server that sends smaller pages', () async {
+      answer(3, [
+        [row('a')],
+        [row('b')],
+        [row('c')],
+      ]);
+      expect(await listAll(), hasLength(3));
+      expect(requests, hasLength(3));
+    });
+
+    test('a different count fails', () async {
+      answer(3, [
+        [row('a'), row('b')],
+        [],
+      ]);
+      await expectLater(listAll(), failsWith(changed));
+
+      // One was added on another phone.
+      answer(3, [
+        [row('a'), row('b')],
+        [row('c'), row('d')],
+      ]);
+      await expectLater(listAll(), failsWith(changed));
+    });
+
+    test('missing lines fail', () async {
+      answer(1, [
+        [
+          row('a', lines: [43000]),
+        ],
+      ]);
+      await expectLater(listAll(), failsWith(changed));
+    });
+
+    test('a transfer has no lines', () async {
+      answer(1, [
+        [row('a', type: 'transfer', lines: [])],
+      ]);
+      expect((await listAll()).single.totalAmount, 63000);
+    });
+
+    test('a page that never comes', () async {
+      respond = () => Completer<http.Response>().future;
+      await expectLater(
+        SupabaseTransactionRepository(
+          client,
+          pageTimeout: const Duration(milliseconds: 10),
+        ).listAll(),
+        failsWith('Tidak ada koneksi internet. Coba lagi.'),
+      );
+    });
   });
 
   test('transactions: writes go through the RPCs', () async {

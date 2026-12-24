@@ -512,7 +512,7 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 ### Fase 6 — Budget, laporan, rilis Android
 - [x] Budget per kategori induk per bulan + progres, termasuk "Salin dari bulan lalu". (2026-12-24; dipasang ke cloud dan dicoba user)
 - [x] Grafik: pengeluaran per kategori (bulan terpilih), tren 6 bulan. (2026-12-24; dicoba user)
-- [ ] Ekspor/backup sederhana (lihat Bagian 12).
+- [x] Ekspor CSV dari menu Akun (lihat Bagian 12). (2026-12-24; diuji Claude di emulator dengan data asli atas permintaan user, isinya sama dengan cloud; belum dibuka di Excel atau Google Sheets)
 - [ ] Build rilis Android (APK atau Play Console internal testing).
 - **Selesai jika**: dipakai harian 2 minggu tanpa bug yang menghilangkan data.
 
@@ -535,7 +535,7 @@ Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, **mode la
 - Gambar tidak disimpan di Storage maupun log.
 - Opsional (disarankan): kunci aplikasi dengan biometrik/PIN (`local_auth`).
 - Dataset uji berisi data pribadi: tambahkan `tools/eval/dataset/` ke `.gitignore`.
-- Paket Supabase Free: proyek dijeda setelah 1 minggu tidak aktif dan **tanpa backup otomatis** → sediakan ekspor CSV di aplikasi dan/atau skrip `pg_dump` terjadwal.
+- Paket Supabase Free: proyek dijeda setelah 1 minggu tidak aktif dan **tanpa backup otomatis** → ekspor CSV di aplikasi (Fase 6), tanpa skrip `pg_dump`. CSV berisi semua transaksi; saldo awal dompet dan budget tidak ikut.
 - Biaya AI: tier gratis = Rp0, dibatasi kuota harian (diubah 2026-12-18). Gemini Flash-Lite ±500 permintaan/hari (sumber pihak ketiga; angka pasti di halaman rate-limit AI Studio); Groq Qwen 3.8 27B 100 permintaan/hari, 8K token/menit, 200K token/hari (±40–50 dokumen/hari). Pemakaian pribadi beberapa scan/hari masuk kuota. Jika suatu saat berbayar: Gemini Flash ±US$0,01–0,02 per scan (US$1,50 / US$7,50 per 1 juta token), Groq Qwen US$0,80 / US$4,00 per 1 juta token.
 
 ## 13. Aturan kerja untuk Claude Code

@@ -296,7 +296,8 @@ mixin _$Transaction {
  String get id; TransactionType get type; String get walletId; String? get toWalletId; DateTime get occurredAt; int get totalAmount; String? get merchantOrParty; String? get note;@JsonKey(name: 'transaction_lines') List<TransactionLine> get lines;/// The database's `transaction_source`.
  String get source;/// For an admin fee: the transfer it belongs to, which takes it along when
 /// it is deleted.
- String? get relatedTransactionId;
+ String? get relatedTransactionId;/// Printed on a proof. Only read by `listAll`.
+ String? get referenceNo;
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -308,20 +309,20 @@ $TransactionCopyWith<Transaction> get copyWith => _$TransactionCopyWithImpl<Tran
 @override
 bool operator ==(Object other) {
   final _this = this as Transaction;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Transaction&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.walletId, _this.walletId) || other.walletId == _this.walletId)&&(identical(other.toWalletId, _this.toWalletId) || other.toWalletId == _this.toWalletId)&&(identical(other.occurredAt, _this.occurredAt) || other.occurredAt == _this.occurredAt)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.merchantOrParty, _this.merchantOrParty) || other.merchantOrParty == _this.merchantOrParty)&&(identical(other.note, _this.note) || other.note == _this.note)&&const DeepCollectionEquality().equals(other.lines, _this.lines)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.relatedTransactionId, _this.relatedTransactionId) || other.relatedTransactionId == _this.relatedTransactionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Transaction&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.walletId, _this.walletId) || other.walletId == _this.walletId)&&(identical(other.toWalletId, _this.toWalletId) || other.toWalletId == _this.toWalletId)&&(identical(other.occurredAt, _this.occurredAt) || other.occurredAt == _this.occurredAt)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.merchantOrParty, _this.merchantOrParty) || other.merchantOrParty == _this.merchantOrParty)&&(identical(other.note, _this.note) || other.note == _this.note)&&const DeepCollectionEquality().equals(other.lines, _this.lines)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.relatedTransactionId, _this.relatedTransactionId) || other.relatedTransactionId == _this.relatedTransactionId)&&(identical(other.referenceNo, _this.referenceNo) || other.referenceNo == _this.referenceNo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Transaction;
-  return Object.hash(runtimeType,_this.id,_this.type,_this.walletId,_this.toWalletId,_this.occurredAt,_this.totalAmount,_this.merchantOrParty,_this.note,const DeepCollectionEquality().hash(_this.lines),_this.source,_this.relatedTransactionId);
+  return Object.hash(runtimeType,_this.id,_this.type,_this.walletId,_this.toWalletId,_this.occurredAt,_this.totalAmount,_this.merchantOrParty,_this.note,const DeepCollectionEquality().hash(_this.lines),_this.source,_this.relatedTransactionId,_this.referenceNo);
 }
 
 @override
 String toString() {
   final _this = this as Transaction;
-  return 'Transaction(id: ${_this.id}, type: ${_this.type}, walletId: ${_this.walletId}, toWalletId: ${_this.toWalletId}, occurredAt: ${_this.occurredAt}, totalAmount: ${_this.totalAmount}, merchantOrParty: ${_this.merchantOrParty}, note: ${_this.note}, lines: ${_this.lines}, source: ${_this.source}, relatedTransactionId: ${_this.relatedTransactionId})';
+  return 'Transaction(id: ${_this.id}, type: ${_this.type}, walletId: ${_this.walletId}, toWalletId: ${_this.toWalletId}, occurredAt: ${_this.occurredAt}, totalAmount: ${_this.totalAmount}, merchantOrParty: ${_this.merchantOrParty}, note: ${_this.note}, lines: ${_this.lines}, source: ${_this.source}, relatedTransactionId: ${_this.relatedTransactionId}, referenceNo: ${_this.referenceNo})';
 }
 
 
@@ -332,7 +333,7 @@ abstract mixin class $TransactionCopyWith<$Res>  {
   factory $TransactionCopyWith(Transaction value, $Res Function(Transaction) _then) = _$TransactionCopyWithImpl;
 @useResult
 $Res call({
- String id, TransactionType type, String walletId, String? toWalletId, DateTime occurredAt, int totalAmount, String? merchantOrParty, String? note,@JsonKey(name: 'transaction_lines') List<TransactionLine> lines, String source, String? relatedTransactionId
+ String id, TransactionType type, String walletId, String? toWalletId, DateTime occurredAt, int totalAmount, String? merchantOrParty, String? note,@JsonKey(name: 'transaction_lines') List<TransactionLine> lines, String source, String? relatedTransactionId, String? referenceNo
 });
 
 
@@ -349,7 +350,7 @@ class _$TransactionCopyWithImpl<$Res>
 
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? walletId = null,Object? toWalletId = freezed,Object? occurredAt = null,Object? totalAmount = null,Object? merchantOrParty = freezed,Object? note = freezed,Object? lines = null,Object? source = null,Object? relatedTransactionId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? walletId = null,Object? toWalletId = freezed,Object? occurredAt = null,Object? totalAmount = null,Object? merchantOrParty = freezed,Object? note = freezed,Object? lines = null,Object? source = null,Object? relatedTransactionId = freezed,Object? referenceNo = freezed,}) {
   return _then(Transaction(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -362,6 +363,7 @@ as String?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to
 as String?,lines: null == lines ? _self.lines : lines // ignore: cast_nullable_to_non_nullable
 as List<TransactionLine>,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,relatedTransactionId: freezed == relatedTransactionId ? _self.relatedTransactionId : relatedTransactionId // ignore: cast_nullable_to_non_nullable
+as String?,referenceNo: freezed == referenceNo ? _self.referenceNo : referenceNo // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -447,10 +449,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId,  String? referenceNo)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Transaction() when $default != null:
-return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId);case _:
+return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId,_that.referenceNo);case _:
   return orElse();
 
 }
@@ -468,10 +470,10 @@ return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId,  String? referenceNo)  $default,) {final _that = this;
 switch (_that) {
 case _Transaction():
-return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId);case _:
+return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId,_that.referenceNo);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -488,10 +490,10 @@ return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  TransactionType type,  String walletId,  String? toWalletId,  DateTime occurredAt,  int totalAmount,  String? merchantOrParty,  String? note, @JsonKey(name: 'transaction_lines')  List<TransactionLine> lines,  String source,  String? relatedTransactionId,  String? referenceNo)?  $default,) {final _that = this;
 switch (_that) {
 case _Transaction() when $default != null:
-return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId);case _:
+return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurredAt,_that.totalAmount,_that.merchantOrParty,_that.note,_that.lines,_that.source,_that.relatedTransactionId,_that.referenceNo);case _:
   return null;
 
 }
@@ -503,7 +505,7 @@ return $default(_that.id,_that.type,_that.walletId,_that.toWalletId,_that.occurr
 @JsonSerializable(createToJson: false)
 
 class _Transaction extends Transaction {
-  const _Transaction({required this.id, required this.type, required this.walletId, required this.toWalletId, required this.occurredAt, required this.totalAmount, required this.merchantOrParty, required this.note, @JsonKey(name: 'transaction_lines') required  List<TransactionLine> lines, this.source = 'manual', this.relatedTransactionId}): _lines = lines,super._();
+  const _Transaction({required this.id, required this.type, required this.walletId, required this.toWalletId, required this.occurredAt, required this.totalAmount, required this.merchantOrParty, required this.note, @JsonKey(name: 'transaction_lines') required  List<TransactionLine> lines, this.source = 'manual', this.relatedTransactionId, this.referenceNo}): _lines = lines,super._();
   factory _Transaction.fromJson(Map<String, dynamic> json) => _$TransactionFromJson(json);
 
 @override final  String id;
@@ -526,6 +528,8 @@ class _Transaction extends Transaction {
 /// For an admin fee: the transfer it belongs to, which takes it along when
 /// it is deleted.
 @override final  String? relatedTransactionId;
+/// Printed on a proof. Only read by `listAll`.
+@override final  String? referenceNo;
 
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
@@ -537,18 +541,18 @@ _$TransactionCopyWith<_Transaction> get copyWith => __$TransactionCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Transaction&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.walletId, walletId) || other.walletId == walletId)&&(identical(other.toWalletId, toWalletId) || other.toWalletId == toWalletId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.merchantOrParty, merchantOrParty) || other.merchantOrParty == merchantOrParty)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.lines, _lines)&&(identical(other.source, source) || other.source == source)&&(identical(other.relatedTransactionId, relatedTransactionId) || other.relatedTransactionId == relatedTransactionId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Transaction&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.walletId, walletId) || other.walletId == walletId)&&(identical(other.toWalletId, toWalletId) || other.toWalletId == toWalletId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.merchantOrParty, merchantOrParty) || other.merchantOrParty == merchantOrParty)&&(identical(other.note, note) || other.note == note)&&const DeepCollectionEquality().equals(other.lines, _lines)&&(identical(other.source, source) || other.source == source)&&(identical(other.relatedTransactionId, relatedTransactionId) || other.relatedTransactionId == relatedTransactionId)&&(identical(other.referenceNo, referenceNo) || other.referenceNo == referenceNo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,type,walletId,toWalletId,occurredAt,totalAmount,merchantOrParty,note,const DeepCollectionEquality().hash(_lines),source,relatedTransactionId);
+    return Object.hash(runtimeType,id,type,walletId,toWalletId,occurredAt,totalAmount,merchantOrParty,note,const DeepCollectionEquality().hash(_lines),source,relatedTransactionId,referenceNo);
 }
 
 @override
 String toString() {
-    return 'Transaction(id: $id, type: $type, walletId: $walletId, toWalletId: $toWalletId, occurredAt: $occurredAt, totalAmount: $totalAmount, merchantOrParty: $merchantOrParty, note: $note, lines: $lines, source: $source, relatedTransactionId: $relatedTransactionId)';
+    return 'Transaction(id: $id, type: $type, walletId: $walletId, toWalletId: $toWalletId, occurredAt: $occurredAt, totalAmount: $totalAmount, merchantOrParty: $merchantOrParty, note: $note, lines: $lines, source: $source, relatedTransactionId: $relatedTransactionId, referenceNo: $referenceNo)';
 }
 
 
@@ -559,7 +563,7 @@ abstract mixin class _$TransactionCopyWith<$Res> implements $TransactionCopyWith
   factory _$TransactionCopyWith(_Transaction value, $Res Function(_Transaction) _then) = __$TransactionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, TransactionType type, String walletId, String? toWalletId, DateTime occurredAt, int totalAmount, String? merchantOrParty, String? note,@JsonKey(name: 'transaction_lines') List<TransactionLine> lines, String source, String? relatedTransactionId
+ String id, TransactionType type, String walletId, String? toWalletId, DateTime occurredAt, int totalAmount, String? merchantOrParty, String? note,@JsonKey(name: 'transaction_lines') List<TransactionLine> lines, String source, String? relatedTransactionId, String? referenceNo
 });
 
 
@@ -576,7 +580,7 @@ class __$TransactionCopyWithImpl<$Res>
 
 /// Create a copy of Transaction
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? walletId = null,Object? toWalletId = freezed,Object? occurredAt = null,Object? totalAmount = null,Object? merchantOrParty = freezed,Object? note = freezed,Object? lines = null,Object? source = null,Object? relatedTransactionId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? walletId = null,Object? toWalletId = freezed,Object? occurredAt = null,Object? totalAmount = null,Object? merchantOrParty = freezed,Object? note = freezed,Object? lines = null,Object? source = null,Object? relatedTransactionId = freezed,Object? referenceNo = freezed,}) {
   return _then(_Transaction(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -589,6 +593,7 @@ as String?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to
 as String?,lines: null == lines ? _self._lines : lines // ignore: cast_nullable_to_non_nullable
 as List<TransactionLine>,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,relatedTransactionId: freezed == relatedTransactionId ? _self.relatedTransactionId : relatedTransactionId // ignore: cast_nullable_to_non_nullable
+as String?,referenceNo: freezed == referenceNo ? _self.referenceNo : referenceNo // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
