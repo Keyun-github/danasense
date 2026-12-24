@@ -193,6 +193,20 @@ void main() {
     });
   });
 
+  testWidgets('the keyboard never replaces a typed name', (tester) async {
+    for (final (proof, label) in [
+      (testProof(), 'Penerima'),
+      (testProof(scan: qrisProof()), 'Toko'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pumpReview(tester, proof: proof);
+      await tester.showKeyboard(find.widgetWithText(TextField, label));
+      final keyboard = tester.testTextInput.setClientArgs!;
+      expect(keyboard['autocorrect'], isFalse, reason: label);
+      expect(keyboard['enableSuggestions'], isFalse, reason: label);
+    }
+  });
+
   testWidgets('everything can be corrected', (tester) async {
     final picked = DateTime(2026, 12, 20, 9, 15);
     await pumpReview(tester, picked: picked);

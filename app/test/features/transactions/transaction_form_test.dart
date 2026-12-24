@@ -178,6 +178,22 @@ void main() {
     ]);
   });
 
+  testWidgets('the keyboard never replaces a typed name', (tester) async {
+    await pumpForm(tester);
+    for (final (tab, label) in [
+      ('Pengeluaran', 'Toko / penerima (opsional)'),
+      ('Pemasukan', 'Dari siapa (opsional)'),
+    ]) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.widgetWithText(TextField, label));
+      final keyboard = tester.testTextInput.setClientArgs!;
+      expect(keyboard['autocorrect'], isFalse, reason: label);
+      // Gboard ignores the first setting alone.
+      expect(keyboard['enableSuggestions'], isFalse, reason: label);
+    }
+  });
+
   testWidgets('the wallet can be changed', (tester) async {
     await pumpForm(tester);
     await choose(tester, 'line-category-0', 'Makan');

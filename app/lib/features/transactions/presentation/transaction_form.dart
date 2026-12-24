@@ -344,6 +344,10 @@ class _TransactionFormState extends State<TransactionForm> {
             controller: _merchant,
             maxLength: 80,
             textCapitalization: TextCapitalization.words,
+            // A name is not a dictionary word: the keyboard must not replace it.
+            // Gboard ignores `autocorrect` unless suggestions are off as well.
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: cellTextDecoration(
               type == CategoryType.expense
                   ? 'Toko / penerima (opsional)'

@@ -250,6 +250,21 @@ menulis langsung ke tabel itu: simpan memakai *upsert*, sehingga mengirim ulang 
    dan akibatnya bila kunci hilang: aplikasi harus dihapus dan dipasang ulang, tetapi datanya tetap
    ada di cloud.
 
+Ditambahkan saat rencana Bagian 3 disetujui (2026-12-24):
+
+- Kunci ada di `~/DanaSense-Kunci`, di luar repo. Berkas yang hanya diabaikan git ikut terhapus oleh
+  `git clean -fdx`.
+- Kunci dibuat lewat `tools/release/make-key.sh`. Skrip itu tidak menampilkan kata sandi dan menolak
+  mengganti kunci yang sudah ada. Kata sandi minimal 12 karakter: huruf, angka, `-`, `_`, atau titik.
+- Kata sandinya juga tersimpan di `key.properties`, karena dibutuhkan saat membuat aplikasi. Orang yang
+  bisa memakai akun laptop itu bisa menandatangani aplikasi sebagai DanaSense, tetapi tidak bisa membaca
+  data user dengan kunci itu.
+- `allowBackup` saja tidak cukup: sebagian HP Android 12+ tetap menyalin data aplikasi ke HP baru.
+  `data_extraction_rules.xml` menutup cadangan cloud, pindah HP, dan pindah ke iPhone.
+- Pembaruan selalu dengan `adb install -r`. `flutter install` dan `flutter run` bisa menghapus aplikasi
+  yang terpasang lebih dulu.
+- Satu APK untuk semua jenis HP (sekitar 61 MB).
+
 ## 13. Tes
 
 - **Database (pgTAP)**: angka per kategori dan per bulan, batas bulan yang tepat, pindah dana tidak

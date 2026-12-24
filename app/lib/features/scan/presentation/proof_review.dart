@@ -266,6 +266,10 @@ class _ProofReviewState extends State<ProofReview> {
           controller: _party,
           maxLength: kMaxNameLength,
           textCapitalization: TextCapitalization.words,
+          // A name is not a dictionary word: the keyboard must not replace it.
+          // Gboard ignores `autocorrect` unless suggestions are off as well.
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: cellTextDecoration(proof.isBca ? 'Penerima' : 'Toko'),
           onChanged: (text) => _change(_proof.copyWith(party: text)),
         ),

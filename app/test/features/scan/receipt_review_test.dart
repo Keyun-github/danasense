@@ -449,6 +449,16 @@ void main() {
     );
   });
 
+  testWidgets('the keyboard never replaces a typed store name', (tester) async {
+    await pumpReview(tester);
+    await tester.showKeyboard(
+      find.widgetWithText(TextField, 'Toko / penerima (opsional)'),
+    );
+    final keyboard = tester.testTextInput.setClientArgs!;
+    expect(keyboard['autocorrect'], isFalse);
+    expect(keyboard['enableSuggestions'], isFalse);
+  });
+
   testWidgets('another date', (tester) async {
     final picked = DateTime(2026, 12, 20, 9, 15);
     await pumpReview(tester, picked: picked);

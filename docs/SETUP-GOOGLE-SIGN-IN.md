@@ -29,7 +29,7 @@ Buka <https://console.cloud.google.com/>.
 
      Ini sidik jari kunci debug bersama di `app/android/keystores/debug.keystore`. Semua build debug memakai kunci ini, baik di komputer mana pun maupun di Claude Code, jadi SHA-1-nya selalu sama.
    - Client ini tidak perlu dimasukkan ke mana pun. Google hanya mencocokkan package name + SHA-1 aplikasi.
-   - Nanti saat rilis (Fase 6), tambahkan satu client Android lagi dengan SHA-1 keystore rilis.
+   - Versi rilis memakai kunci lain, jadi butuh satu client Android lagi. Lihat [Rilis Android](RILIS-ANDROID.md) langkah 1.3.
 
 ## 2. Supabase Dashboard
 

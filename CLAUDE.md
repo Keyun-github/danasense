@@ -38,6 +38,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Tingkat budget (2026-12-24) | **Kategori induk saja**; pengeluaran sub-kategori ikut dihitung ke induknya |
 | — | Cadangan data (2026-12-24) | **Ekspor CSV di aplikasi**; tanpa skrip `pg_dump` |
 | — | Rilis Android (2026-12-24) | Dipasang lewat **kabel USB dari laptop** (`adb install`), tanpa akun pengembang. Sejak 30 September 2026 Google mewajibkan aplikasi terdaftar untuk pemasangan biasa di Indonesia; pemasangan lewat ADB tidak berubah (developer.android.com/developer-verification) |
+| — | Kunci rilis (2026-12-24) | Di `~/DanaSense-Kunci`, di luar repo, dibuat user lewat `tools/release/make-key.sh`; kata sandinya juga tersimpan di `key.properties` di folder itu. Pembaruan selalu dengan `adb install -r`. Satu APK untuk semua jenis HP. Login tidak ikut cadangan Android atau pindah HP |
 | — | Letak Laporan (2026-12-24) | Dibuka dari kartu "Pengeluaran bulan ini" di Beranda; menu bawah tetap empat. "Salin dari bulan lalu" untuk budget hanya bekerja kalau ditekan. Lihat `docs/superpowers/specs/2026-12-24-fase-6-budget-laporan-rilis-design.md` |
 | — | Ground truth dataset eval | Claude membuat draf JSON dari gambar, user memeriksa dan mengoreksi |
 | — | `GEMINI_API_KEY` / `GROQ_API_KEY` untuk eval lokal | Hanya env var sementara di shell saat menjalankan eval; tidak ditulis ke file, repo, atau log |
@@ -71,7 +72,9 @@ Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 - Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
 - `supabase/functions/extract-document/` — Edge Function pembaca struk dan bukti (Deno). `index.ts` menyambungkan login, rahasia, dan log; `handler.ts` berisi semua aturan (gate, batas harian, kode galat); `store.ts` akses database sebagai user (RLS, tanpa service role); `mask.ts` menyamarkan nomor rekening. Schema, prompt, normalisasi, validasi, serta klien Gemini dan Groq dipakai bersama oleh eval.
 - `tools/eval/` — evaluasi akurasi model AI (`dataset/` dan `out/` di-.gitignore: data pribadi).
-- `docs/` — panduan setup.
+- `tools/release/make-key.sh` — membuat kunci rilis Android di `~/DanaSense-Kunci` (di luar repo). Hanya user yang menjalankannya. Isi folder itu, terutama `key.properties`, tidak boleh dibuka, dicetak, atau disalin oleh Claude.
+- Penandatanganan rilis — `app/android/app/build.gradle.kts` membaca `~/DanaSense-Kunci/key.properties`. Tanpa kunci itu build rilis berhenti; kunci debug tidak pernah dipakai untuk rilis. Cadangan Android dimatikan di manifest dan `res/xml/data_extraction_rules.xml`.
+- `docs/` — panduan setup dan rilis (`RILIS-ANDROID.md`).
 
 Kode error database `DSxxx` tercantum di header migrasi Fase 3 dan Fase 6, dan PLAN.md §6 (aplikasi menerjemahkannya ke Bahasa Indonesia).
 
@@ -97,6 +100,13 @@ supabase db reset          # ulang dari nol
 deno task test             # tes unit TypeScript
 deno task eval -- --help   # evaluasi model (butuh GEMINI_API_KEY dan/atau GROQ_API_KEY di env)
 deno task score-scans      # akurasi dari struk yang disimpan (tools/eval/out/scans.json)
+```
+
+```bash
+# Rilis Android ke HP user (lihat docs/RILIS-ANDROID.md), dari app/
+flutter build apk --release --dart-define-from-file=env/dev.json
+adb -d install -r build/app/outputs/flutter-apk/app-release.apk   # jangan flutter install / flutter run ke HP: login hilang
+# Uji build rilis tanpa kunci asli: --android-project-arg releaseKeyProperties=<berkas key.properties lain>
 ```
 
 Migrasi ke cloud: versi file migrasi lokal harus sama dengan versi yang tercatat di proyek cloud (`supabase migration list`).

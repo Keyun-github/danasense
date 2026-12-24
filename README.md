@@ -10,7 +10,8 @@ DanaSense is an AI-powered personal finance management app built with Flutter an
 | `app/` | Aplikasi Flutter (Android dulu, iOS menyusul) |
 | `supabase/` | Migrasi Postgres, RLS, tes database (pgTAP), dan kode ekstraksi dokumen (`functions/extract-document/`) |
 | `tools/eval/` | Evaluasi akurasi model AI ([panduan](tools/eval/README.md)) |
-| `docs/` | Panduan setup, mis. [Google Sign-In](docs/SETUP-GOOGLE-SIGN-IN.md) |
+| `tools/release/` | Pembuat kunci rilis Android |
+| `docs/` | Panduan: [Google Sign-In](docs/SETUP-GOOGLE-SIGN-IN.md), [rilis Android](docs/RILIS-ANDROID.md) |
 
 ## Status
 

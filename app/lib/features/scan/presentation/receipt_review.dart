@@ -269,6 +269,10 @@ class _ReceiptReviewState extends State<ReceiptReview> {
         controller: _merchant,
         maxLength: kMaxNameLength,
         textCapitalization: TextCapitalization.words,
+        // A name is not a dictionary word: the keyboard must not replace it.
+        // Gboard ignores `autocorrect` unless suggestions are off as well.
+        autocorrect: false,
+        enableSuggestions: false,
         decoration: cellTextDecoration('Toko / penerima (opsional)'),
         onChanged: (text) => _change(_receipt.copyWith(merchant: text)),
       ),
