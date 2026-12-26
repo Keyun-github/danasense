@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/demo_mode.dart';
 import '../../app/router.dart';
 import '../../app/setup_status.dart';
 import '../../core/clock.dart';
@@ -31,6 +32,7 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final demo = ref.watch(demoModeProvider);
     final email = ref.watch(authRepositoryProvider).currentEmail;
     final status = ref.watch(setupStatusProvider).value;
     final now = ref.watch(clockProvider)();
@@ -49,6 +51,7 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
+              if (demo != null) _DemoBar(onOpenSource: demo.openSource),
               BalanceHero(
                 wallets: wallets,
                 status: status,
@@ -86,7 +89,10 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               Text(
-                'Masuk sebagai ${email ?? '-'}',
+                demo != null
+                    ? 'Semua data di sini karangan. Muat ulang halaman untuk '
+                          'mengembalikannya seperti awal.'
+                    : 'Masuk sebagai ${email ?? '-'}',
                 textAlign: TextAlign.center,
                 style: AppTypography.caption.copyWith(color: colors.ink2),
               ),
@@ -94,6 +100,50 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Says that this is the web demo, and links to its code.
+class _DemoBar extends StatelessWidget {
+  const _DemoBar({required this.onOpenSource});
+
+  final VoidCallback onOpenSource;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: colors.well,
+              shape: const StadiumBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                'Demo, data contoh',
+                style: AppTypography.caption.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onOpenSource,
+            style: TextButton.styleFrom(
+              foregroundColor: colors.ink2,
+              textStyle: AppTypography.smallButton,
+              minimumSize: const Size(48, 48),
+            ),
+            child: const Text('Lihat kode di GitHub'),
+          ),
+        ],
+      ),
     );
   }
 }

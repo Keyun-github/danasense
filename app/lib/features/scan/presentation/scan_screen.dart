@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../app/demo_mode.dart';
 import '../../../app/router.dart';
 import '../../../core/clock.dart';
 import '../../../core/dates.dart';
@@ -14,6 +15,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/glass/sheet_page.dart';
+import '../../../core/widgets/solid/form_cell.dart';
 import '../../categories/application/categories_controller.dart';
 import '../../transactions/application/transactions.dart';
 import '../../transactions/domain/transaction_options.dart';
@@ -339,14 +341,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       if (photo != null) unawaited(_receive());
     });
     final step = _step;
+    final demo = ref.watch(demoModeProvider);
     return PopScope<Object?>(
       canPop: step is! _Reading && step is! _Reviewing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave();
       },
       child: switch (step) {
+        _Choosing() when demo != null => _ChooseSample(
+          samples: demo.samples,
+          onOpen: (sample) => _read(sample.photo),
+        ),
         _Choosing() => _ChoosePhoto(onTake: _choosing ? null : _take),
-        _Reading(:final photo) => _ReadingPhoto(photo),
+        _Reading(:final photo) => _ReadingPhoto(
+          photo,
+          label: demo == null ? 'Membaca foto…' : 'Membuka hasil contoh…',
+        ),
         _Failed(:final photo, :final message) => _ReadFailed(
           message: message,
           onRetry: () => _read(photo),
@@ -464,10 +474,106 @@ class _ChoosePhoto extends StatelessWidget {
   }
 }
 
+/// The web demo has no camera and no AI: it opens a prepared reading.
+class _ChooseSample extends StatelessWidget {
+  const _ChooseSample({required this.samples, required this.onOpen});
+
+  final List<DemoSample> samples;
+  final void Function(DemoSample sample) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepPage(
+      children: [
+        FormCell(
+          children: [
+            for (final sample in samples)
+              _SampleRow(sample, onTap: () => onOpen(sample)),
+          ],
+        ),
+        Text(
+          'Di demo ini hasil bacanya sudah disiapkan. Di aplikasi Android, '
+          'foto struk atau bukti dibaca oleh AI.',
+          textAlign: TextAlign.center,
+          style: AppTypography.caption.copyWith(
+            color: AppColors.of(context).ink2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SampleRow extends StatelessWidget {
+  const _SampleRow(this.sample, {required this.onTap});
+
+  final DemoSample sample;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              spacing: 12,
+              children: [
+                DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: colors.separator),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.memory(
+                      sample.photo,
+                      width: 44,
+                      height: 56,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        sample.title,
+                        style: AppTypography.body.copyWith(color: colors.ink),
+                      ),
+                      Text(
+                        sample.subtitle,
+                        style: AppTypography.caption.copyWith(
+                          color: colors.ink2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 20, color: colors.ink3),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ReadingPhoto extends StatelessWidget {
-  const _ReadingPhoto(this.photo);
+  const _ReadingPhoto(this.photo, {required this.label});
 
   final Uint8List photo;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -482,7 +588,7 @@ class _ReadingPhoto extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            'Membaca foto…',
+            label,
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(
               color: AppColors.of(context).ink,

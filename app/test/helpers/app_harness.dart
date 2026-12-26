@@ -1,4 +1,5 @@
 import 'package:danasense/app/app.dart';
+import 'package:danasense/app/demo_mode.dart';
 import 'package:danasense/core/clock.dart';
 import 'package:danasense/features/auth/data/auth_repository.dart';
 import 'package:danasense/features/budgets/data/budget_repository.dart';
@@ -28,7 +29,7 @@ import 'fake_wallet_repository.dart';
 
 /// Runs the whole app on fakes. Signed in unless [auth] says otherwise. The
 /// clock stands at 19 Dec 2026, 14.05 unless [now] says otherwise. The reports
-/// add up [transactions].
+/// add up [transactions]. With [demo] the shared screens show the web demo.
 Future<void> pumpApp(
   WidgetTester tester, {
   FakeAuthRepository? auth,
@@ -40,6 +41,7 @@ Future<void> pumpApp(
   FakePhotoSource? photos,
   FakeSharedPhotoSource? shared,
   FakeFileSaver? files,
+  DemoMode? demo,
   DateTime Function()? now,
   Size size = const Size(400, 800),
 }) async {
@@ -77,6 +79,7 @@ Future<void> pumpApp(
           shared ?? FakeSharedPhotoSource(),
         ),
         fileSaverProvider.overrideWithValue(files ?? FakeFileSaver()),
+        demoModeProvider.overrideWithValue(demo),
         clockProvider.overrideWithValue(
           now ?? () => DateTime(2026, 12, 19, 14, 5),
         ),
