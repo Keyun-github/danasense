@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:danasense/app/demo_mode.dart';
 import 'package:flutter/foundation.dart';
