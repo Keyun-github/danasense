@@ -68,6 +68,11 @@ Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 - `app/lib/features/export/` — ekspor CSV dari menu Akun. `domain/transactions_csv.dart` menyusun isi berkas tanpa Flutter; `application/csv_export.dart` membaca, menyusun, lalu menyimpan. Pembacaan lengkap atau gagal: `listAll` di repositori transaksi.
 - Simpan berkas (Android) — `CsvSaver.kt` (channel `com.danasense.app/export`) membuka layar simpan Android dan menulis langsung ke berkas pilihan user. Tanpa salinan sementara dan tanpa log; berkas yang belum lengkap dihapus.
 - Menu Bagikan (Android) — `MainActivity.kt` menerima gambar (channel `com.danasense.app/share`), `features/scan/data/shared_photo_source.dart` memperkecilnya, dan `app/lib/app/shared_photo_gate.dart` membuka layar Scan. Tanpa berkas dan tanpa log.
+- `app/lib/demo/` — demo web untuk portofolio: aplikasi yang sama dengan data karangan di memori, tanpa login, server, atau AI. Aturan database ditulis ulang di sini dengan kode galat `DSxxx` yang sama, jadi perubahan aturan di migrasi harus diikuti di sini. `demo_seed.dart` berisi data enam bulan yang mengikuti hari ini; `prepared_scans.dart` berisi tiga contoh scan. Hanya `main_demo.dart` yang memakainya (dijaga `test/app/demo_boundary_test.dart`), jadi aplikasi Android tidak berisi kode ini.
+- `app/lib/app/demo_mode.dart` — `demoModeProvider`: `null` di aplikasi biasa. Layar bersama hanya bertanya ke sini.
+- `app/web/` — halaman pembungkus demo: layar pembuka, aturan keamanan (CSP) yang melarang hubungan ke luar, ikon, dan gambar pratinjau link.
+- `tools/demo/` — `build.sh` membuat demo, `check.js` mencobanya di browser sungguhan, `images.js` menggambar ulang ikon dan gambar pratinjau.
+- `.github/workflows/demo.yml` — setiap perubahan di `main`: tes aplikasi, lalu demo dipasang ke GitHub Pages. Tidak menyentuh `supabase/` atau rilis Android.
 - `supabase/migrations/` — skema Postgres + RLS.
 - `supabase/tests/database/` — tes pgTAP (RLS, constraint, aturan Fase 3: `wallets`, `categories`, `transactions`, `transaction_rpc`, `balances`, simpan struk Fase 4: `receipt_rpc`, simpan bukti Fase 5: `proof_rpc`, dan budget serta laporan Fase 6: `reports`).
 - Schema Postgres `private` — helper untuk RPC transaksi; tidak diekspos lewat API.
@@ -108,6 +113,12 @@ deno task score-scans      # akurasi dari struk yang disimpan (tools/eval/out/sc
 flutter build apk --release --dart-define-from-file=env/dev.json
 adb -d install -r build/app/outputs/flutter-apk/app-release.apk   # jangan flutter install / flutter run ke HP: login hilang
 # Uji build rilis tanpa kunci asli: --android-project-arg releaseKeyProperties=<berkas key.properties lain>
+```
+
+```bash
+# Demo web, dari root repo
+tools/demo/build.sh                                                    # hasilnya di app/build/web
+NODE_PATH=$(npm root -g) node tools/demo/check.js <folder gambar>      # sekitar 1 menit, harus berakhir dengan OK (butuh Playwright)
 ```
 
 Migrasi ke cloud: versi file migrasi lokal harus sama dengan versi yang tercatat di proyek cloud (`supabase migration list`).

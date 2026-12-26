@@ -518,6 +518,8 @@ Kerjakan berurutan. Di akhir tiap fase: jalankan semua test, ringkas apa yang se
 
 Setelah v1: port iOS (butuh akun Apple Developer), bank/e-wallet lain, **mode layar lebar** untuk melihat catatan keuangan di laptop/PC (riwayat transaksi dan grafik pengeluaran bulan ini per kategori; bentuknya, web atau aplikasi desktop, diputuskan nanti; ditambahkan 2026-12-19), fitur lain sesuai permintaan user.
 
+**Demo web untuk portofolio** (ditambahkan 2026-12-26, atas permintaan user): dibangun, belum online. Aplikasi yang sama dengan data karangan, tanpa login. Ini bukan mode layar lebar; mode layar lebar tetap ditunda. Lihat `docs/superpowers/specs/2026-12-26-demo-web-portofolio-design.md`.
+
 ## 11. Pengujian
 
 - Unit test: parser Rupiah, normalisasi tanggal, semua aturan validasi, logika alokasi pajak/diskon (setelah D1).

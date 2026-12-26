@@ -2,7 +2,7 @@
 
 Tanggal: 2026-12-26 · Status: arah disetujui user (26 Desember 2026, "Demo tanpa login, lanjut ke
 dokumen desain"); dokumen ini disetujui user pada hari yang sama ("Setuju, susun rencana") ·
-Ukuran: sedang (1 bagian)
+Ukuran: sedang (1 bagian) · **Dibangun 26 Desember 2026, belum online**
 
 Dasar: `PLAN.md`, `CLAUDE.md`, desain v3 (`2026-12-20-desain-ui-v3-design.md`), kode sampai commit
 3557d2c, dan percobaan versi web pada 26 Desember 2026.
@@ -215,6 +215,18 @@ itu.
 - Pratinjau link untuk LinkedIn dan WhatsApp (7.5).
 - Larangan menghubungi tempat lain (10).
 - Demo dipasang dari `main`, bukan `development` (11).
+
+Ditambahkan lewat rencana (`docs/superpowers/plans/2026-12-26-demo-web-portofolio.md`, disetujui user
+dengan "Mulai Native"):
+
+- Gambar ketiga contoh scan digambar oleh demo sendiri, bukan disimpan sebagai berkas gambar. Dengan
+  begitu tanggalnya ikut hari ini dan isinya selalu sama dengan hasil bacanya.
+- Tombol kembali browser di "Periksa struk" menutup layar tanpa bertanya "Buang hasil scan?". Tombol ✕
+  tetap bertanya.
+- Biaya admin isi saldo GoPay bulanan masuk ke "Lain-lain", jadi contoh BCA langsung memakai kategori
+  itu untuk biaya adminnya.
+- Pengecekan di browser sungguhan dijalankan Claude sebelum minta izin online, bukan oleh GitHub di
+  setiap perubahan. GitHub menjalankan `flutter analyze` dan semua tes aplikasi.
 
 ## 16. Diserahkan ke pembuat
 
