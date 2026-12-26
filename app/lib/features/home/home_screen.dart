@@ -122,7 +122,7 @@ class _DemoBar extends StatelessWidget {
         children: [
           DecoratedBox(
             decoration: ShapeDecoration(
-              color: colors.well,
+              color: colors.segmentTrack,
               shape: const StadiumBorder(),
             ),
             child: Padding(

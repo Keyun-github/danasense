@@ -106,9 +106,18 @@ class PillSegmented<T extends Object> extends StatelessWidget {
                   ],
                   selected: {selected},
                   onSelectionChanged: (set) => onChanged(set.first),
-                  style: const ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(_transparent),
-                    side: WidgetStatePropertyAll(BorderSide.none),
+                  style: ButtonStyle(
+                    backgroundColor: const WidgetStatePropertyAll(_transparent),
+                    side: const WidgetStatePropertyAll(BorderSide.none),
+                    // A segment is square inside the control, so the hover
+                    // colour would show at the corners of the pill.
+                    overlayColor: WidgetStateProperty.resolveWith(
+                      (states) =>
+                          states.contains(WidgetState.selected) &&
+                              states.contains(WidgetState.hovered)
+                          ? _transparent
+                          : null,
+                    ),
                   ),
                 ),
               ),

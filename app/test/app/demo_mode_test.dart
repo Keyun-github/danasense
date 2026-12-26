@@ -1,8 +1,14 @@
 import 'dart:async';
 
 import 'package:danasense/app/demo_mode.dart';
+import 'package:danasense/app/router.dart';
+import 'package:danasense/core/theme/app_colors.dart';
+import 'package:danasense/features/auth/data/auth_repository.dart';
+import 'package:danasense/features/categories/data/category_repository.dart';
+import 'package:danasense/features/wallets/data/wallet_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +70,51 @@ void main() {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the mark stands out from the page', (tester) async {
+    await start(tester);
+    final box = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text(mark), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      (box.decoration as ShapeDecoration).color,
+      isNot(AppColors.light.canvas),
+    );
+  });
+
+  testWidgets('a reload of the demo starts at Beranda, whatever the address', (
+    tester,
+  ) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = Routes.riwayat;
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
+    String firstAddress({required bool inDemo}) {
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(signedIn: true),
+          ),
+          walletRepositoryProvider.overrideWithValue(FakeWalletRepository()),
+          categoryRepositoryProvider.overrideWithValue(
+            FakeCategoryRepository(),
+          ),
+          if (inDemo) demoModeProvider.overrideWithValue(demo),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container
+          .read(routerProvider)
+          .routeInformationProvider
+          .value
+          .uri
+          .path;
+    }
+
+    expect(firstAddress(inDemo: true), Routes.home);
+    expect(firstAddress(inDemo: false), Routes.riwayat);
+  });
 
   testWidgets('Beranda in the demo says so and links to the code', (
     tester,

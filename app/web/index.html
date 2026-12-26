@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+
+  <!-- The page may only load from its own address, and sends nothing away.
+       'unsafe-inline' is for the styles Flutter writes itself. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self';
+    script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline';
+    img-src 'self' blob: data:; font-src 'self' data:;
+    connect-src 'self' data: blob:; worker-src 'self' blob:;
+    base-uri 'self'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+
+  <title>DanaSense</title>
+  <meta name="description" content="Aplikasi keuangan pribadi: catat pengeluaran, scan struk, atur budget. Coba demonya di browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="DanaSense">
+  <meta property="og:description" content="Aplikasi keuangan pribadi: catat pengeluaran, scan struk, atur budget. Coba demonya di browser.">
+  <meta property="og:url" content="https://keyun-github.github.io/danasense/">
+  <meta property="og:image" content="https://keyun-github.github.io/danasense/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+
+  <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("assets/assets/fonts/plus_jakarta_sans/PlusJakartaSans-Medium.ttf");
+      font-weight: 500;
+    }
+    :root { --canvas: #F2F2F4; --text: #66666B; --edge: transparent; }
+    @media (prefers-color-scheme: dark) {
+      /* The black tile would vanish on black without an edge. */
+      :root { --canvas: #000000; --text: #A1A1A6; --edge: #2C2C2E; }
+    }
+    body { margin: 0; background: var(--canvas); }
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      text-align: center;
+      background: var(--canvas);
+      color: var(--text);
+      font: 500 15px/1.4 "Plus Jakarta Sans", system-ui, sans-serif;
+    }
+    #splash svg {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      background: #000000;
+      box-shadow: 0 0 0 1px var(--edge);
+    }
+    #splash p { margin: 0; }
+  </style>
+  <script src="splash.js" defer></script>
+  <script src="flutter_bootstrap.js" async></script>
+</head>
+<body>
+  <div id="splash">
+    <!-- The launcher icon: ic_launcher_foreground.xml of the Android app. -->
+    <svg viewBox="18 18 72 72" aria-hidden="true">
+      <path fill="#5AD67D" d="M42,33H60A4,4 0,0 1,64 37V45H38V37A4,4 0,0 1,42 33Z"/>
+      <path fill="#F5F5F7" d="M39,40H69A7,7 0,0 1,76 47V66A7,7 0,0 1,69 73H39A7,7 0,0 1,32 66V47A7,7 0,0 1,39 40Z"/>
+      <path fill="#D1D1D6" d="M58,50H76V63H58A6.5,6.5 0,0 1,58 50Z"/>
+      <path fill="#1C1C1E" d="M57.7,56.5A2.8,2.8 0,1 0,63.3 56.5A2.8,2.8 0,1 0,57.7 56.5Z"/>
+    </svg>
+    <p role="status">Memuat DanaSense…</p>
+    <p id="slow" role="status" hidden>Belum terbuka? Coba muat ulang halaman.</p>
+  </div>
+</body>
+</html>

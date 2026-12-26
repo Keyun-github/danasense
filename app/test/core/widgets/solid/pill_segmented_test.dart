@@ -185,6 +185,20 @@ void main() {
       expect(tester.getRect(pill).left, moreOrLessEquals(slotLeft(tester, 1)));
     });
 
+    testWidgets('a mouse leaves no square corners around the pill', (
+      tester,
+    ) async {
+      await pump3(tester);
+      Color? hover(String label, Set<WidgetState> states) => tester
+          .widget<InkWell>(
+            find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+          )
+          .overlayColor!
+          .resolve({...states, WidgetState.hovered});
+      expect(hover('Pengeluaran', {WidgetState.selected})!.a, 0);
+      expect(hover('Pemasukan', {})!.a, greaterThan(0));
+    });
+
     testWidgets('uses the selected colour in dark mode', (tester) async {
       useDarkMode(tester);
       await pump3(tester);

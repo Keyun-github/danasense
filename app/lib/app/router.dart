@@ -18,6 +18,7 @@ import '../features/transactions/presentation/riwayat_screen.dart';
 import '../features/transactions/presentation/transaction_form_screen.dart';
 import '../features/wallets/presentation/dompet_screen.dart';
 import '../features/wallets/presentation/wallet_form_screen.dart';
+import 'demo_mode.dart';
 import 'loading_screen.dart';
 import 'setup_status.dart';
 import 'shell.dart';
@@ -85,6 +86,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     initialLocation: Routes.home,
+    // A reload of the web demo starts over, whatever address the browser has.
+    overridePlatformDefaultLocation: ref.read(demoModeProvider) != null,
     refreshListenable: refresh,
     redirect: (context, state) {
       return appRedirect(
