@@ -16,7 +16,7 @@ DanaSense is a personal finance app for Indonesia, built with Flutter and Supaba
 - **Transaksi**: pengeluaran, pemasukan, dan pindah dana. Satu transaksi bisa dibagi ke beberapa kategori.
 - **Scan**: struk belanja, bukti transfer BCA, dan bukti QRIS. Hasil AI selalu diperiksa dulu sebelum disimpan, dan nomor rekening disamarkan.
 - **Budget dan laporan**: budget per kategori tiap bulan, pengeluaran per kategori, dan tren enam bulan.
-- **Ekspor CSV**: semua transaksi dalam satu berkas untuk Excel atau Google Sheets.
+- **Ekspor CSV**: semua transaksi dalam satu berkas.
 
 ## Teknologi
 
@@ -47,5 +47,5 @@ DanaSense is a personal finance app for Indonesia, built with Flutter and Supaba
 | 2. Evaluasi model AI | Alatnya selesai; akurasi belum diukur |
 | 3. Dompet, kategori, transaksi | Selesai |
 | 4. Scan struk | Berjalan; akurasi pada struk asli belum diukur |
-| 5. Bukti BCA dan QRIS | Berjalan; nomor referensi m-BCA sering tidak terbaca, dan myBCA, KlikBCA, serta QRIS belum dicoba dengan bukti asli |
+| 5. Bukti BCA dan QRIS | Ditutup dengan catatan: nomor referensi m-BCA sering tidak terbaca, dan myBCA, KlikBCA, serta QRIS belum dicoba dengan bukti asli |
 | 6. Budget, laporan, ekspor CSV, rilis Android | Fiturnya selesai; rilis Android belum ditutup |

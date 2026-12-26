@@ -1,6 +1,8 @@
 import 'package:danasense/core/theme/app_colors.dart';
 import 'package:danasense/core/widgets/solid/pill_segmented.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,22 +94,28 @@ void main() {
         tester,
         size: const Size(600, 800),
         Center(
-          child: StatefulBuilder(
-            builder: (context, setState) => PillSegmented<String>(
-              // Labels shrink to fit, as in the transaction form.
-              segments: [
-                for (final (value, label) in const [
-                  ('a', 'Pengeluaran'),
-                  ('b', 'Pemasukan'),
-                  ('c', 'Pindah dana'),
-                ])
-                  ButtonSegment(
-                    value: value,
-                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
-                  ),
-              ],
-              selected: selected,
-              onChanged: (value) => setState(() => selected = value),
+          child: RepaintBoundary(
+            key: const ValueKey('picture'),
+            child: StatefulBuilder(
+              builder: (context, setState) => PillSegmented<String>(
+                // Labels shrink to fit, as in the transaction form.
+                segments: [
+                  for (final (value, label) in const [
+                    ('a', 'Pengeluaran'),
+                    ('b', 'Pemasukan'),
+                    ('c', 'Pindah dana'),
+                  ])
+                    ButtonSegment(
+                      value: value,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label),
+                      ),
+                    ),
+                ],
+                selected: selected,
+                onChanged: (value) => setState(() => selected = value),
+              ),
             ),
           ),
         ),
@@ -185,18 +193,40 @@ void main() {
       expect(tester.getRect(pill).left, moreOrLessEquals(slotLeft(tester, 1)));
     });
 
-    testWidgets('a mouse leaves no square corners around the pill', (
+    testWidgets('a mouse click leaves no square corners around the pill', (
       tester,
     ) async {
       await pump3(tester);
-      Color? hover(String label, Set<WidgetState> states) => tester
-          .widget<InkWell>(
-            find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
-          )
-          .overlayColor!
-          .resolve({...states, WidgetState.hovered});
-      expect(hover('Pengeluaran', {WidgetState.selected})!.a, 0);
-      expect(hover('Pemasukan', {})!.a, greaterThan(0));
+
+      /// What is drawn at the top left of the second segment, where the round
+      /// pill leaves the track free.
+      Future<int> corner() async {
+        final picture = find.byKey(const ValueKey('picture'));
+        final box = tester.renderObject<RenderRepaintBoundary>(picture);
+        final point =
+            Offset(slotLeft(tester, 1) + 2, tester.getRect(pill).top + 2) -
+            tester.getTopLeft(picture);
+        return (await tester.runAsync(() async {
+          final image = await box.toImage();
+          final bytes = (await image.toByteData())!;
+          return bytes.getUint32(
+            (point.dy.floor() * image.width + point.dx.floor()) * 4,
+          );
+        }))!;
+      }
+
+      final before = await corner();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('Pemasukan')));
+      await tester.pumpAndSettle();
+      expect(await corner(), before, reason: 'the mouse is over it');
+      await mouse.down(tester.getCenter(find.text('Pemasukan')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(pill).left, moreOrLessEquals(slotLeft(tester, 1)));
+      expect(await corner(), before, reason: 'it was clicked');
     });
 
     testWidgets('uses the selected colour in dark mode', (tester) async {

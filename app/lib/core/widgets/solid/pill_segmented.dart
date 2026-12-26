@@ -109,12 +109,11 @@ class PillSegmented<T extends Object> extends StatelessWidget {
                   style: ButtonStyle(
                     backgroundColor: const WidgetStatePropertyAll(_transparent),
                     side: const WidgetStatePropertyAll(BorderSide.none),
-                    // A segment is square inside the control, so the hover
-                    // colour would show at the corners of the pill.
+                    // A segment is square inside the control, so a hover colour
+                    // would show at the corners of the pill. For every state:
+                    // the colour of a click stays until the mouse moves away.
                     overlayColor: WidgetStateProperty.resolveWith(
-                      (states) =>
-                          states.contains(WidgetState.selected) &&
-                              states.contains(WidgetState.hovered)
+                      (states) => states.contains(WidgetState.hovered)
                           ? _transparent
                           : null,
                     ),
