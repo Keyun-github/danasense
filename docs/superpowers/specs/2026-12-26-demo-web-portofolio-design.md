@@ -1,7 +1,8 @@
 # Desain demo web untuk portofolio
 
 Tanggal: 2026-12-26 · Status: arah disetujui user (26 Desember 2026, "Demo tanpa login, lanjut ke
-dokumen desain"); dokumen ini menunggu persetujuan · Ukuran: sedang (1 bagian)
+dokumen desain"); dokumen ini disetujui user pada hari yang sama ("Setuju, susun rencana") ·
+Ukuran: sedang (1 bagian)
 
 Dasar: `PLAN.md`, `CLAUDE.md`, desain v3 (`2026-12-20-desain-ui-v3-design.md`), kode sampai commit
 3557d2c, dan percobaan versi web pada 26 Desember 2026.
