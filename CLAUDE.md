@@ -49,6 +49,7 @@ Spesifikasi lengkap ada di `PLAN.md`. Baca dulu sebelum mengubah kode.
 | — | Simpan ulang transaksi (2026-12-20) | Tidak boleh mencatat dua kali: aplikasi mengirim ID transaksi (`p_id`) dan database memperbarui transaksi yang sudah ada |
 | — | Tampilan (2026-12-20) | Desain v3: latar polos, kartu putih padat, kartu saldo hitam dengan tombol Tambah hijau, Plus Jakarta Sans, pil hitam untuk pilihan aktif, kaca hanya di lapisan navigasi; terang/gelap ikut HP; nominal pengeluaran merah (2026-12-21). Lihat `docs/superpowers/specs/2026-12-20-desain-ui-v3-design.md` |
 | — | Ikon aplikasi (2026-12-23) | Dompet putih dengan kartu hijau di atas hitam, tanpa simbol mata uang dan tanpa huruf; ada versi satu warna untuk ikon bertema Android 13+. Hanya ikon peluncur Android; ikon di dalam aplikasi tidak diubah |
+| — | Versi web untuk portofolio (2026-12-26) | **Demo tanpa login** dengan data contoh di GitHub Pages; hasil scan di demo sudah disiapkan dan ditulis jelas begitu. Login asli di web dan mode layar lebar tetap ditunda. Claude minta izin sebelum demo dibuat online. Lihat `docs/superpowers/specs/2026-12-26-demo-web-portofolio-design.md` |
 
 Semua keputusan terbuka di PLAN.md Bagian 3 sudah dijawab.
 
